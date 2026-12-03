@@ -1,23 +1,22 @@
 # TubeLens: YouTube for Meta Ray-Ban Display
 
-A YouTube search and player made for the 600×600 display on the glasses.
-It has an on-screen keyboard you steer with the Neural Band or the touchpad.
+A YouTube-style app made for the 600×600 display on the glasses, steered with the Neural Band or touchpad.
 
-- **Search screen:** swipe to move, pinch to press a key. `Search` runs the search.
-  `✎` opens the glasses' handwriting input. `AZERTY`/`QWERTY` switches the keyboard.
-  Recent searches show up above the keyboard.
-- **Results:** swipe up or down, pinch a video to play it. `Load more` is at the bottom.
-- **Player:** back, −10 s, play/pause, +10 s, volume down, volume up.
-  The glasses' Back gesture returns to the previous screen.
+- **Home:** trending videos with categories (Music, Gaming, Sports…), YouTube-style cards with
+  channel picture, views and upload date. Search and Library buttons at the top.
+- **Search:** AZERTY keyboard, live suggestions as you type, recent searches, `✎` for handwriting.
+- **Player:** full screen. The controls hide while the video plays and come back on any swipe or pinch.
+  Subtitles start off (the CC button turns them on). Save keeps a video in your Library.
+- **Library:** your saved videos and watch history. Videos resume where you stopped.
 
 ## 1. Put the app on GitHub Pages
 
-1. Sign in at github.com and create a **new repository**. Name it `tubelens` and set it to **Public**.
+1. Sign in at github.com and create a **new repository**. Name it `yt-webapp` and set it to **Public**.
 2. On the repository page, click **Add file → Upload files**. Upload `index.html`, `config.js`,
    `manifest.webmanifest` and `README.md`, then click **Commit changes**.
 3. Go to **Settings → Pages**. Under *Build and deployment*, choose **Deploy from a branch**,
    then **main** and **/(root)**, and click **Save**.
-4. After about a minute the app is live at `https://YOUR-USERNAME.github.io/tubelens/`.
+4. After about a minute the app is live at `https://justpassitman.github.io/yt-webapp/`.
 
 ## 2. Get a free YouTube API key
 
@@ -26,7 +25,7 @@ It has an on-screen keyboard you steer with the Neural Band or the touchpad.
 3. Open **APIs & Services → Library**, search for **YouTube Data API v3** and click **Enable**.
 4. Open **APIs & Services → Credentials → Create credentials → API key**, and copy the key.
 5. Click the key to lock it down:
-   - *Application restrictions:* **Websites**, then add `https://YOUR-USERNAME.github.io/*`
+   - *Application restrictions:* **Websites**, then add `https://justpassitman.github.io/*`
    - *API restrictions:* **Restrict key** → **YouTube Data API v3**
    - **Save**
 
@@ -40,7 +39,7 @@ with your key (keep the quotes). Click **Commit changes**. The site updates with
 ## 4. Add it to the glasses
 
 In the Meta AI app (Developer Mode on): **App Settings → Apps → Web Apps → Connect Web App**,
-paste `https://YOUR-USERNAME.github.io/tubelens/` and tap **Save**.
+paste `https://justpassitman.github.io/yt-webapp/` and tap **Save**.
 TubeLens appears at the bottom of the app grid on the glasses.
 
 ## Good to know
