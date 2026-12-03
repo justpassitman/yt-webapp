@@ -12,8 +12,8 @@ window.TUBELENS_CONFIG = {
   // "none", "moderate" or "strict".
   safeSearch: "moderate",
 
-  // Stream quality. "1080" is the best match for the glasses: sharper than the 600×600 screen can show,
-  // and smooth on the glasses' connection. "1440" or "2160" use more data and battery for no visible gain.
+  // Starting video quality: "1080", "720", "480" or "auto".
+  // You can also change it on the glasses with the quality button in the player.
   quality: "1080",
 
   // Videos per page (1 to 50).
