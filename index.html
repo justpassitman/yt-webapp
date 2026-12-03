@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>TubeLens</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  html,body{height:100%;background:#000;color:#fff;overflow:hidden;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  #app{position:relative;width:100%;height:100%;max-width:600px;max-height:600px;margin:0 auto;overflow:hidden}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;padding:14px}
+
+  /* Buttons. Black is see-through on the glasses, so the focused item is filled white. */
+  button{font:inherit;color:#fff;background:#202020;border:2px solid #4a4a4a;border-radius:12px;
+    cursor:pointer;outline:none}
+  button:focus{background:#fff;color:#000;border-color:#fff}
+
+  /* Search screen */
+  .query-row{display:flex;flex:none}
+  #q{flex:1;min-width:0;height:58px;padding:0 16px;font:inherit;font-size:26px;color:#fff;background:#111;
+    border:2px solid #666;border-radius:14px;outline:none;-webkit-user-select:text;user-select:text}
+  #q:focus{border-color:#fff;background:#222}
+  #q::placeholder{color:#8a8a8a}
+  .recents{display:flex;gap:8px;overflow-x:auto;flex:none;scrollbar-width:none;padding:2px}
+  .recents::-webkit-scrollbar{display:none}
+  .chip{flex:none;height:40px;max-width:270px;padding:0 14px;font-size:18px;border-radius:20px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .keyboard{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;flex:none}
+  .key{height:52px;padding:0;font-size:25px;border-radius:10px}
+  .key.fn{font-size:18px}
+  .key.go{background:#c4302b;border-color:#e0453f;font-weight:700}
+  .key.go:focus{background:#fff;color:#000;border-color:#fff}
+  .msg{min-height:22px;font-size:17px;line-height:1.3;color:#d0d0d0;text-align:center}
+
+  /* Results screen */
+  .topbar{display:flex;align-items:center;gap:12px;flex:none}
+  .topbar .chip{max-width:none}
+  .title{flex:1;min-width:0;font-size:20px;color:#cfcfcf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .list{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding:3px;scrollbar-width:none}
+  .list::-webkit-scrollbar{display:none}
+  .result{flex:none;display:flex;align-items:center;gap:12px;padding:8px;text-align:left}
+  .thumb{position:relative;flex:none;width:176px;height:99px;border-radius:8px;overflow:hidden;background:#2a2a2a}
+  .thumb img{display:block;width:100%;height:100%;object-fit:cover}
+  .dur{position:absolute;right:4px;bottom:4px;padding:1px 6px;font-size:14px;color:#fff;background:rgba(0,0,0,.85);border-radius:4px}
+  .dur.live{background:#c4302b}
+  .meta{flex:1;min-width:0}
+  .vtitle{font-size:19px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+  .chan{margin-top:4px;font-size:15px;color:#aaa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .result:focus .chan{color:#444}
+  .more{flex:none;height:52px;font-size:19px}
+  .empty{padding:30px 10px;font-size:18px;color:#bbb;text-align:center}
+
+  /* Player screen */
+  #screen-player{gap:0;padding:0}
+  .video-wrap{position:relative;flex:none;width:100%;aspect-ratio:16/9;background:#000}
+  #player{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .shield{position:absolute;inset:0}
+  #player-msg{position:absolute;left:20px;right:20px;top:50%;transform:translateY(-50%);padding:12px 14px;
+    font-size:19px;line-height:1.3;text-align:center;color:#fff;background:rgba(30,30,30,.92);border-radius:12px;pointer-events:none}
+  .now-title{flex:none;padding:8px 14px 0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .progress-row{flex:none;display:flex;align-items:center;gap:10px;padding:6px 14px;font-size:15px;color:#ccc;font-variant-numeric:tabular-nums}
+  .bar{flex:1;height:6px;background:#3a3a3a;border-radius:3px;overflow:hidden}
+  #progress-fill{width:0;height:100%;background:#e8423c}
+  .controls{flex:none;display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:6px 14px 14px}
+  .controls button{height:64px;font-size:22px;padding:0}
+  #btn-vdown,#btn-vup{font-size:18px}
+
+  #toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);max-width:92%;padding:10px 16px;
+    font-size:17px;line-height:1.3;text-align:center;color:#000;background:#fff;border-radius:12px;pointer-events:none;z-index:5}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <section id="screen-search" class="screen" aria-label="Search">
+    <div class="query-row">
+      <input id="q" type="text" placeholder="Search videos" autocomplete="off" autocapitalize="off"
+             autocorrect="off" spellcheck="false" enterkeyhint="search" maxlength="100" tabindex="-1">
+    </div>
+    <div id="recents" class="recents" hidden></div>
+    <div id="keyboard" class="keyboard" role="group" aria-label="Keyboard"></div>
+    <div id="search-msg" class="msg" role="status"></div>
+  </section>
+
+  <section id="screen-results" class="screen" aria-label="Results" hidden>
+    <div class="topbar">
+      <button id="results-back" class="chip" type="button">‹ Search</button>
+      <div id="results-title" class="title"></div>
+    </div>
+    <div id="results" class="list"></div>
+  </section>
+
+  <section id="screen-player" class="screen" aria-label="Player" hidden>
+    <div class="video-wrap">
+      <div id="player"></div>
+      <div class="shield"></div>
+      <div id="player-msg" hidden></div>
+    </div>
+    <div id="now-title" class="now-title"></div>
+    <div class="progress-row">
+      <span id="t-cur">0:00</span>
+      <div class="bar"><div id="progress-fill"></div></div>
+      <span id="t-dur">0:00</span>
+    </div>
+    <div class="controls">
+      <button id="btn-back" type="button" aria-label="Back to results">‹</button>
+      <button id="btn-rew" type="button" aria-label="Back 10 seconds">−10</button>
+      <button id="btn-play" type="button" aria-label="Play or pause">▶</button>
+      <button id="btn-fwd" type="button" aria-label="Forward 10 seconds">+10</button>
+      <button id="btn-vdown" type="button" aria-label="Volume down">Vol−</button>
+      <button id="btn-vup" type="button" aria-label="Volume up">Vol+</button>
+    </div>
+  </section>
+
+  <div id="toast" role="status" hidden></div>
+</div>
+
+<script src="config.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const CFG = Object.assign(
+    { apiKey: '', regionCode: '', safeSearch: 'moderate', keyboard: 'qwerty', maxResults: 15 },
+    window.TUBELENS_CONFIG || {}
+  );
+  const $ = (id) => document.getElementById(id);
+  const qInput = $('q');
+
+  // ---------- small helpers ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('tubelens.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('tubelens.' + k, JSON.stringify(v)); } catch (e) { /* storage can be full or off */ } }
+  };
+  const decoder = document.createElement('textarea');
+  const decode = (s) => { decoder.innerHTML = s || ''; return decoder.value; };
+
+  function fmtTime(t) {
+    t = Math.max(0, Math.floor(t || 0));
+    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+  }
+  function fmtISO(s) {
+    const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(s || '');
+    if (!m) return '';
+    const total = (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0);
+    return total ? fmtTime(total) : '';
+  }
+
+  function apiKey() {
+    try {
+      const fromUrl = new URL(location.href).searchParams.get('key');
+      if (fromUrl) return fromUrl.trim();
+    } catch (e) { /* ignore */ }
+    const k = String(CFG.apiKey || '').trim();
+    return k && !/PASTE/i.test(k) ? k : '';
+  }
+
+  let toastTimer = null;
+  function toast(text, ms) {
+    const t = $('toast');
+    t.textContent = text; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, ms || 2200);
+  }
+  function setMsg(text) { $('search-msg').textContent = text || ''; }
+  function setPlayerMsg(text) { const m = $('player-msg'); m.textContent = text || ''; m.hidden = !text; }
+
+  function focusEl(el) {
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  // ---------- screens and the Back gesture ----------
+  let view = 'search';
+  function show(v) {
+    const prev = view;
+    ['search', 'results', 'player'].forEach((n) => { $('screen-' + n).hidden = n !== v; });
+    view = v;
+    if (prev === 'player' && v !== 'player') pausePlayer();
+  }
+  function go(v) {
+    if (v === view) return;
+    history.pushState({ v }, '');
+    show(v);
+  }
+  history.replaceState({ v: 'search' }, '');
+  window.addEventListener('popstate', (e) => {
+    let v = (e.state && e.state.v) || 'search';
+    if (v === 'player' && !current) v = 'results';
+    if (v === 'results' && !lastQuery) v = 'search';
+    show(v);
+    defaultFocus();
+  });
+
+  function defaultFocus() {
+    if (view === 'search') {
+      focusEl(qInput.value.trim() ? keyEl('GO') : $('keyboard').children[10]);
+    } else if (view === 'results') {
+      const items = $('results').querySelectorAll('button');
+      focusEl(items[Math.min(lastResultIndex, items.length - 1)] || $('results-back'));
+    } else {
+      focusEl($('btn-play'));
+    }
+  }
+
+  // ---------- D-pad navigation ----------
+  // Moves focus to the nearest control in the direction pressed, on the visible screen only.
+  function navigables() {
+    return Array.from($('screen-' + view).querySelectorAll('button'))
+      .filter((el) => !el.disabled && el.getClientRects().length > 0);
+  }
+  function moveFocus(key) {
+    const list = navigables();
+    if (!list.length) return;
+    const cur = document.activeElement;
+    if (!list.includes(cur)) { defaultFocus(); return; }
+    const r = cur.getBoundingClientRect();
+    const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+    const horiz = key === 'ArrowLeft' || key === 'ArrowRight';
+    const sign = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;
+    let best = null, bestScore = Infinity;
+    for (const el of list) {
+      if (el === cur) continue;
+      const b = el.getBoundingClientRect();
+      const bx = (b.left + b.right) / 2, by = (b.top + b.bottom) / 2;
+      let score;
+      if (horiz) {
+        if (sign * (bx - cx) <= 2) continue;
+        const overlap = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top);
+        if (overlap < Math.min(r.height, b.height) * 0.5) continue; // same row only
+        score = Math.abs(bx - cx);
+      } else {
+        if (sign * (by - cy) <= 2) continue;
+        const d = sign > 0 ? b.top - r.bottom : r.top - b.bottom;
+        if (d < -4) continue;
+        const gap = Math.max(0, b.left - r.right, r.left - b.right);
+        score = d + gap * 2 + Math.abs(bx - cx) * 0.05;
+      }
+      if (score < bestScore) { bestScore = score; best = el; }
+    }
+    if (best) focusEl(best);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight') {
+      e.preventDefault();
+      moveFocus(k);
+      return;
+    }
+    if (e.target === qInput) {
+      if (k === 'Enter') { e.preventDefault(); runSearch(qInput.value); }
+      else if (k === 'Escape') { e.preventDefault(); focusEl(keyEl('GO')); }
+      return;
+    }
+    // Escape / Backspace act as Back when testing on a computer.
+    if (k === 'Escape' || (k === 'Backspace' && view !== 'search')) {
+      if (view !== 'search') { e.preventDefault(); history.back(); }
+      return;
+    }
+    // Typing on a computer keyboard also works on the search screen.
+    if (view === 'search' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (k === 'Backspace') { e.preventDefault(); pressKey('BKSP'); }
+      else if (k === ' ') { e.preventDefault(); pressKey('SPACE'); }
+      else if (k.length === 1) { e.preventDefault(); pressKey(k.toLowerCase()); }
+    }
+  });
+
+  // Never let focus get stuck inside the video frame.
+  window.addEventListener('blur', () => {
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (a && a.tagName === 'IFRAME') { a.blur(); defaultFocus(); }
+    }, 0);
+  });
+
+  // ---------- on-screen keyboard ----------
+  const LAYOUTS = {
+    qwerty: ['1234567890', 'qwertyuiop', "asdfghjkl'", ['z', 'x', 'c', 'v', 'b', 'n', 'm', '-', '.', 'BKSP']],
+    azerty: ['1234567890', 'azertyuiop', 'qsdfghjklm', ['w', 'x', 'c', 'v', 'b', 'n', "'", '-', '.', 'BKSP']]
+  };
+  let layout = store.get('layout', CFG.keyboard === 'azerty' ? 'azerty' : 'qwerty');
+  if (!LAYOUTS[layout]) layout = 'qwerty';
+
+  const keyEl = (k) => $('keyboard').querySelector('[data-k="' + k + '"]');
+
+  function buildKeyboard() {
+    const kb = $('keyboard');
+    const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+    kb.textContent = '';
+    const rows = LAYOUTS[layout].map((r) => Array.from(r).map((k) => ({ k, span: 1 })));
+    rows.push([
+      { k: 'LAYOUT', span: 2 }, { k: 'HW', span: 1 }, { k: 'SPACE', span: 3 },
+      { k: 'CLEAR', span: 1 }, { k: 'GO', span: 3 }
+    ]);
+    const labels = {
+      BKSP: '⌫', LAYOUT: layout === 'qwerty' ? 'AZERTY' : 'QWERTY', HW: '✎',
+      SPACE: 'space', CLEAR: '✕', GO: 'Search'
+    };
+    const aria = {
+      BKSP: 'Delete', LAYOUT: 'Switch keyboard layout', HW: 'Handwriting',
+      SPACE: 'Space', CLEAR: 'Clear', GO: 'Search'
+    };
+    rows.forEach((row) => row.forEach(({ k, span }) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'key' + (labels[k] && k !== 'BKSP' ? ' fn' : '') + (k === 'GO' ? ' go' : '');
+      b.dataset.k = k;
+      b.textContent = labels[k] || k;
+      if (aria[k]) b.setAttribute('aria-label', aria[k]);
+      if (span > 1) b.style.gridColumn = 'span ' + span;
+      b.addEventListener('click', () => pressKey(k));
+      kb.appendChild(b);
+    }));
+    if (had) focusEl(keyEl(had) || keyEl('LAYOUT'));
+  }
+
+  function pressKey(k) {
+    let v = qInput.value;
+    switch (k) {
+      case 'BKSP': v = v.slice(0, -1); break;
+      case 'SPACE': if (v && !v.endsWith(' ')) v += ' '; break;
+      case 'CLEAR': v = ''; break;
+      case 'LAYOUT':
+        layout = layout === 'qwerty' ? 'azerty' : 'qwerty';
+        store.set('layout', layout);
+        buildKeyboard();
+        return;
+      case 'HW':
+        // Opens the glasses' own text composer (handwriting with the Neural Band).
+        qInput.focus();
+        return;
+      case 'GO': runSearch(v); return;
+      default: if (v.length < 100) v += k;
+    }
+    qInput.value = v;
+    setMsg('');
+  }
+
+  qInput.addEventListener('change', () => { focusEl(keyEl('GO')); });
+
+  // ---------- recent searches ----------
+  function remember(q) {
+    const list = store.get('recents', []).filter((x) => x.toLowerCase() !== q.toLowerCase());
+    list.unshift(q);
+    store.set('recents', list.slice(0, 8));
+    renderRecents();
+  }
+  function renderRecents() {
+    const box = $('recents');
+    box.textContent = '';
+    const list = store.get('recents', []);
+    box.hidden = !list.length;
+    list.forEach((q) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = '↺ ' + q;
+      b.addEventListener('click', () => { qInput.value = q; runSearch(q); });
+      box.appendChild(b);
+    });
+  }
+
+  // ---------- YouTube search ----------
+  let results = [], nextToken = null, lastQuery = '', loading = false, lastResultIndex = 0;
+
+  async function getJSON(url) {
+    let r;
+    try { r = await fetch(url); } catch (e) { const err = new Error('network'); err.reason = 'network'; throw err; }
+    let data = null;
+    try { data = await r.json(); } catch (e) { /* not JSON */ }
+    if (!r.ok) {
+      const er = (data && data.error) || {};
+      const err = new Error(er.message || 'HTTP ' + r.status);
+      err.reason = (er.errors && er.errors[0] && er.errors[0].reason) ||
+                   (er.details && er.details[0] && er.details[0].reason) || '';
+      throw err;
+    }
+    return data;
+  }
+
+  function explain(err) {
+    const r = String(err.reason || '');
+    if (r === 'network') return 'No internet connection.';
+    if (/quota|dailyLimit|rateLimit/i.test(r)) return 'Daily search limit reached. It resets around 9:00 (Paris time).';
+    if (/keyInvalid|API_KEY_INVALID/i.test(r) || /API key not valid/i.test(err.message)) return 'The API key is not valid. Check config.js.';
+    if (/Referer|API_KEY_HTTP_REFERRER_BLOCKED/i.test(r)) return 'The API key is locked to a different website. Check its website restriction.';
+    if (/accessNotConfigured|SERVICE_DISABLED/i.test(r)) return 'YouTube Data API v3 is not turned on for this key.';
+    return 'Search failed: ' + err.message;
+  }
+
+  async function addDurations(items, key) {
+    if (!items.length) return;
+    try {
+      const p = new URLSearchParams({ part: 'contentDetails', id: items.map((i) => i.id).join(','), key });
+      const d = await getJSON('https://www.googleapis.com/youtube/v3/videos?' + p);
+      const map = {};
+      (d.items || []).forEach((v) => { map[v.id] = fmtISO(v.contentDetails && v.contentDetails.duration); });
+      items.forEach((i) => { i.duration = map[i.id] || ''; });
+    } catch (e) { /* durations are optional */ }
+  }
+
+  async function runSearch(raw, more) {
+    const q = String(raw || '').trim();
+    if (!q) { setMsg('Type something to search.'); focusEl(keyEl('GO')); return; }
+    const key = apiKey();
+    if (!key) { setMsg('No YouTube API key yet. Add it to config.js (see README).'); return; }
+    if (loading) return;
+    loading = true;
+    if (more) { const m = $('more'); if (m) m.textContent = 'Loading…'; }
+    else setMsg('Searching…');
+    try {
+      const p = new URLSearchParams({
+        part: 'snippet', type: 'video', videoEmbeddable: 'true',
+        maxResults: String(CFG.maxResults || 15), q, key, safeSearch: CFG.safeSearch || 'moderate'
+      });
+      if (CFG.regionCode) p.set('regionCode', CFG.regionCode);
+      if (more && nextToken) p.set('pageToken', nextToken);
+      const data = await getJSON('https://www.googleapis.com/youtube/v3/search?' + p);
+      const items = (data.items || [])
+        .filter((it) => it.id && it.id.videoId && it.snippet)
+        .map((it) => {
+          const th = it.snippet.thumbnails || {};
+          return {
+            id: it.id.videoId,
+            title: decode(it.snippet.title),
+            channel: decode(it.snippet.channelTitle),
+            thumb: (th.medium || th.default || {}).url || '',
+            live: it.snippet.liveBroadcastContent === 'live',
+            duration: ''
+          };
+        });
+      nextToken = data.nextPageToken || null;
+      await addDurations(items, key);
+      if (more) {
+        const start = results.length;
+        results = results.concat(items);
+        renderResults();
+        focusEl($('results').querySelectorAll('.result')[start] || $('more'));
+      } else {
+        results = items;
+        lastQuery = q;
+        lastResultIndex = 0;
+        remember(q);
+        setMsg('');
+        renderResults();
+        go('results');
+        $('results').scrollTop = 0;
+        defaultFocus();
+      }
+    } catch (err) {
+      if (more) { toast(explain(err), 3500); const m = $('more'); if (m) m.textContent = 'Load more'; }
+      else setMsg(explain(err));
+    } finally {
+      loading = false;
+    }
+  }
+
+  function renderResults() {
+    $('results-title').textContent = '“' + lastQuery + '”';
+    const list = $('results');
+    list.textContent = '';
+    results.forEach((v, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'result';
+      const th = document.createElement('div');
+      th.className = 'thumb';
+      if (v.thumb) {
+        const img = document.createElement('img');
+        img.src = v.thumb; img.alt = ''; img.loading = 'lazy';
+        th.appendChild(img);
+      }
+      const badge = v.live ? 'LIVE' : v.duration;
+      if (badge) {
+        const s = document.createElement('span');
+        s.className = 'dur' + (v.live ? ' live' : '');
+        s.textContent = badge;
+        th.appendChild(s);
+      }
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      const t = document.createElement('div'); t.className = 'vtitle'; t.textContent = v.title;
+      const c = document.createElement('div'); c.className = 'chan'; c.textContent = v.channel;
+      meta.append(t, c);
+      b.append(th, meta);
+      b.addEventListener('click', () => { lastResultIndex = i; playVideo(v); });
+      list.appendChild(b);
+    });
+    if (!results.length) {
+      const p = document.createElement('div');
+      p.className = 'empty';
+      p.textContent = 'No playable videos found. Go back and try other words.';
+      list.appendChild(p);
+    }
+    if (nextToken) {
+      const m = document.createElement('button');
+      m.type = 'button'; m.className = 'more'; m.id = 'more'; m.textContent = 'Load more';
+      m.addEventListener('click', () => runSearch(lastQuery, true));
+      list.appendChild(m);
+    }
+  }
+
+  $('results-back').addEventListener('click', () => history.back());
+
+  // ---------- player ----------
+  let player = null, playerReady = false, pendingId = null, current = null, startTimer = null;
+  let ytPromise = null;
+
+  function loadYT() {
+    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (!ytPromise) {
+      ytPromise = new Promise((resolve, reject) => {
+        const prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => { if (prev) { try { prev(); } catch (e) { /* ignore */ } } resolve(); };
+        const s = document.createElement('script');
+        s.src = 'https://www.youtube.com/iframe_api';
+        s.onerror = () => { ytPromise = null; reject(new Error('Could not load the YouTube player. Check the connection.')); };
+        document.head.appendChild(s);
+      });
+    }
+    return ytPromise;
+  }
+
+  function lockIframe() {
+    const f = document.querySelector('#screen-player iframe');
+    if (f) { f.setAttribute('tabindex', '-1'); f.setAttribute('aria-hidden', 'true'); }
+  }
+
+  function setPlayIcon(playing) { $('btn-play').textContent = playing ? '❚❚' : '▶'; }
+
+  function updateProgress(cur, dur) {
+    $('t-cur').textContent = fmtTime(cur);
+    $('t-dur').textContent = dur ? fmtTime(dur) : '0:00';
+    $('progress-fill').style.width = dur ? Math.min(100, (cur / dur) * 100) + '%' : '0';
+  }
+
+  async function playVideo(v) {
+    current = v;
+    $('now-title').textContent = v.title;
+    setPlayerMsg('Loading…');
+    setPlayIcon(false);
+    updateProgress(0, 0);
+    go('player');
+    focusEl($('btn-play'));
+    try { await loadYT(); } catch (e) { setPlayerMsg(e.message); return; }
+    if (current !== v) return;
+    if (!player) {
+      pendingId = v.id;
+      player = new YT.Player('player', {
+        width: '100%', height: '100%', videoId: v.id,
+        playerVars: {
+          autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1,
+          iv_load_policy: 3, cc_load_policy: 0, origin: location.origin
+        },
+        events: { onReady, onStateChange, onError }
+      });
+      lockIframe();
+    } else if (playerReady) {
+      player.loadVideoById(v.id);
+    }
+    armStartHint();
+  }
+
+  function armStartHint() {
+    clearTimeout(startTimer);
+    startTimer = setTimeout(() => {
+      if (view !== 'player' || !playerReady) return;
+      const s = player.getPlayerState();
+      if (s !== 1 && s !== 3 && s !== 2) setPlayerMsg('Select ▶ to start.');
+    }, 4000);
+  }
+
+  function onReady() {
+    playerReady = true;
+    lockIframe();
+    if (view === 'player' && current) {
+      if (pendingId !== current.id) player.loadVideoById(current.id);
+      else player.playVideo();
+    } else {
+      player.pauseVideo();
+    }
+    pendingId = null;
+  }
+
+  function onStateChange(e) {
+    const s = e.data;
+    setPlayIcon(s === 1 || s === 3);
+    if (s === 1) setPlayerMsg('');
+    if (s === 0) setPlayerMsg('Finished. Swipe back for your results.');
+  }
+
+  function onError(e) {
+    const c = e.data;
+    let text = 'This video can’t play here.';
+    if (c === 101 || c === 150) text = 'The uploader doesn’t allow this video outside YouTube. Pick another one.';
+    else if (c === 100) text = 'This video was removed or is private.';
+    else if (c === 2) text = 'This video link isn’t valid.';
+    setPlayerMsg(text);
+    setPlayIcon(false);
+  }
+
+  function pausePlayer() {
+    clearTimeout(startTimer);
+    if (playerReady) { try { player.pauseVideo(); } catch (e) { /* ignore */ } }
+  }
+
+  $('btn-play').addEventListener('click', () => {
+    if (!playerReady) return;
+    const s = player.getPlayerState();
+    if (s === 1 || s === 3) player.pauseVideo(); else { setPlayerMsg(''); player.playVideo(); }
+  });
+  function seek(d) {
+    if (!playerReady) return;
+    const dur = player.getDuration() || Infinity;
+    player.seekTo(Math.max(0, Math.min(dur - 1, player.getCurrentTime() + d)), true);
+  }
+  function volume(d) {
+    if (!playerReady) return;
+    if (player.isMuted()) player.unMute();
+    const v = Math.max(0, Math.min(100, Math.round(player.getVolume() + d)));
+    player.setVolume(v);
+    toast('Volume ' + v + '%', 1200);
+  }
+  $('btn-rew').addEventListener('click', () => seek(-10));
+  $('btn-fwd').addEventListener('click', () => seek(10));
+  $('btn-vdown').addEventListener('click', () => volume(-10));
+  $('btn-vup').addEventListener('click', () => volume(10));
+  $('btn-back').addEventListener('click', () => history.back());
+
+  setInterval(() => {
+    if (view === 'player' && playerReady) {
+      try { updateProgress(player.getCurrentTime(), player.getDuration()); } catch (e) { /* ignore */ }
+    }
+  }, 500);
+
+  // ---------- start ----------
+  buildKeyboard();
+  renderRecents();
+  if (!apiKey()) setMsg('No YouTube API key yet. Add it to config.js (see README).');
+  defaultFocus();
+})();
+</script>
+</body>
+</html>
