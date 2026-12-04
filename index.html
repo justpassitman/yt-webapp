@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0f0f0f">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>TubeLens</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   [hidden]{display:none!important}
@@ -23,6 +25,7 @@
   .header{flex:none;display:flex;align-items:center;gap:6px;height:60px;padding:0 10px 0 14px}
   .logo{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:700;letter-spacing:-.5px;margin-right:auto}
   .logo svg{width:30px;height:30px}
+  .logo img{width:40px;height:40px;display:block}
   .icon-btn{width:48px;height:48px;border-radius:50%;display:grid;place-items:center}
   .icon-btn:focus{background:#f1f1f1;color:#0f0f0f;outline:none}
   .pill{flex:1;min-width:0;height:44px;display:flex;align-items:center;gap:10px;padding:0 16px;
@@ -240,7 +243,7 @@
   };
   const setIcon = (id, name, label) => { $(id).innerHTML = ICON[name] + (label ? '<span>' + label + '</span>' : ''); };
 
-  $('logo').innerHTML = ICON.logo + '<span>TubeLens</span>';
+  $('logo').innerHTML = '<img src="logo.svg" alt="" width="40" height="40"><span>TubeLens</span>';
   setIcon('home-search', 'search'); setIcon('home-library', 'library');
   setIcon('search-back', 'back'); setIcon('results-back', 'back'); setIcon('library-back', 'back');
   setIcon('rew-btn', 'rew'); setIcon('play-btn', 'play'); setIcon('fwd-btn', 'fwd');
@@ -872,19 +875,17 @@
     if (current !== v) return;
     if (!player) {
       pendingId = v.id;
-      player = new YT.Player('player', {
-        width: Q[0], height: Q[1], videoId: v.id,
-        playerVars: Object.assign({ autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3,
-                      cc_load_policy: 0, vq: Q[2], origin: location.origin }, start ? { start } : {}),
-        events: { onReady, onStateChange, onError }
-      });
-      lockIframe();
+      createPlayer(v.id, start, 'www.youtube.com');
     } else if (playerReady) {
       player.loadVideoById({ videoId: v.id, startSeconds: start || 0 });
     }
     if (start) toast('Resuming at ' + fmtTime(start));
     clearTimeout(startTimer);
-    startTimer = setTimeout(() => { if (view === 'player' && playerReady && !isPlaying() && player.getPlayerState() !== 2) setPlayerMsg('Select ▶ to start.'); }, 4500);
+    startTimer = setTimeout(() => {
+      if (view !== 'player') return;
+      if (!playerReady) setPlayerMsg('The YouTube player didn’t load. Check the connection, then go back and try again.');
+      else if (!isPlaying() && player.getPlayerState() !== 2) setPlayerMsg('Select ▶ to start.');
+    }, 8000);
   }
 
   function onReady() {
@@ -915,12 +916,47 @@
       if (s === 0 && current) savePos(current.id, 0, 1); // finished: forget position
     }
   }
+  // YouTube refuses to play when it can't see which website the player is on (error 152/153).
+  // The frame is built by hand so it always sends that information, and it retries once on youtube-nocookie.com.
+  let triedNoCookie = false;
+  function createPlayer(id, start, host) {
+    const p = new URLSearchParams({ enablejsapi: '1', autoplay: '1', controls: '0', disablekb: '1', fs: '0', rel: '0',
+      playsinline: '1', iv_load_policy: '3', cc_load_policy: '0', vq: Q[2], origin: location.origin, widget_referrer: location.href });
+    if (start) p.set('start', String(start));
+    const f = document.createElement('iframe');
+    f.id = 'player';
+    f.width = Q[0]; f.height = Q[1];
+    f.src = 'https://' + host + '/embed/' + encodeURIComponent(id) + '?' + p;
+    f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+    f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    f.setAttribute('frameborder', '0');
+    f.setAttribute('tabindex', '-1');
+    $('player').replaceWith(f);
+    fitPlayer();
+    player = new YT.Player(f, { events: { onReady, onStateChange, onError } });
+  }
+  function rebuildPlayer(host) {
+    try { player.destroy(); } catch (e) { /* ignore */ }
+    const d = document.createElement('div'); d.id = 'player';
+    const old = $('player'); if (old) old.replaceWith(d); else document.querySelector('#screen-player .video-wrap').prepend(d);
+    player = null; playerReady = false;
+    if (current) { pendingId = current.id; createPlayer(current.id, getPos(current.id), host); }
+  }
+
   function onError(e) {
     const c = e.data;
+    if ((c === 152 || c === 153) && !triedNoCookie && current) {
+      triedNoCookie = true;
+      setPlayerMsg('Retrying…');
+      rebuildPlayer('www.youtube-nocookie.com');
+      return;
+    }
     let t = 'This video can’t play here.';
     if (c === 101 || c === 150) t = 'The uploader doesn’t allow this video outside YouTube. Pick another one.';
     else if (c === 100) t = 'This video was removed or is private.';
     else if (c === 2) t = 'This video link isn’t valid.';
+    else if (c === 152 || c === 153) t = 'YouTube blocked the player on the glasses (error ' + c + '). Tell Claude this code.';
+    else if (c) t = 'This video can’t play here (error ' + c + ').';
     setPlayerMsg(t); setPlayIcon(2); showUI();
   }
   function leavePlayer() {
