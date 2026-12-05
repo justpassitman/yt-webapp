@@ -6,7 +6,8 @@ A YouTube-style app made for the 600×600 display on the glasses, steered with t
   channel picture, views and upload date. Search and Library buttons at the top.
 - **Search:** AZERTY keyboard, live suggestions as you type, recent searches, `✎` for handwriting.
 - **Player:** full screen. The controls hide while the video plays and come back on any swipe or pinch.
-  Subtitles start off (the CC button turns them on). Save keeps a video in your Library.
+  Subtitles start off (the CC button turns them on). Videos start at 480p, which is sharp on the lens and smooth
+  on the glasses' connection; the quality button switches to 720p, 1080p or Auto. Save keeps a video in your Library.
 - **Library:** your saved videos and watch history. Videos resume where you stopped.
 
 ## 1. Put the app on GitHub Pages

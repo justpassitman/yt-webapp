@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "TubeLens",
+  "description": "YouTube for Meta Ray-Ban Display",
+  "appearance": {
+    "theme_color": "#FF4A3D",
+    "icon_background": {
+      "colors": [
+        "#2A0A08",
+        "#080202"
+      ],
+      "stops": [
+        0.0,
+        1.0
+      ]
+    },
+    "inner_glow_color": "#FF6B5E",
+    "icon": {
+      "src": "../icon.svg",
+      "type": "monochrome"
+    }
+  }
+}

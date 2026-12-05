@@ -96,6 +96,10 @@
   /* ---------- player ---------- */
   #screen-player{background:#000}
   .video-wrap{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);aspect-ratio:16/9;background:#000}
+  .spinner{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;
+    border:4px solid rgba(255,255,255,.18);border-top-color:#ff4a3d;animation:spin .8s linear infinite;pointer-events:none}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .ui.loading .ui-mid{visibility:hidden}
   #player{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0}
   .shield{position:absolute;inset:0}
   .ui{position:absolute;inset:0;transition:opacity .35s}
@@ -181,7 +185,7 @@
 
   <!-- PLAYER -->
   <section id="screen-player" class="screen" aria-label="Player" hidden>
-    <div class="video-wrap"><div id="player"></div><div class="shield"></div></div>
+    <div class="video-wrap"><div id="player"></div><div class="shield"></div><div id="spinner" class="spinner" hidden></div></div>
     <div class="ui" id="ui">
       <div class="ui-top"><div id="p-title"></div><div id="p-sub"></div></div>
       <div class="ui-mid">
@@ -208,12 +212,13 @@
   <div id="toast" role="status" hidden></div>
 </div>
 
-<script src="config.js"></script>
+<script src="config.js?v=20261205"></script>
 <script>
 (() => {
   'use strict';
 
-  const CFG = Object.assign({ apiKey: '', regionCode: 'FR', language: 'fr', safeSearch: 'moderate', maxResults: 15, quality: '1080' },
+  const APP_VERSION = '2026-12-05 smooth';
+  const CFG = Object.assign({ apiKey: '', regionCode: 'FR', language: 'fr', safeSearch: 'moderate', maxResults: 15, quality: '480' },
                             window.TUBELENS_CONFIG || {});
   const $ = (id) => document.getElementById(id);
   const API = 'https://www.googleapis.com/youtube/v3/';
@@ -757,9 +762,11 @@
     if (!list.length) {
       notice(box, libTab === 'saved' ? 'Nothing saved yet' : 'No history yet',
         libTab === 'saved' ? 'Select Save while watching a video to keep it here.' : 'Videos you watch will show up here.');
+      box.appendChild(el('div', 'sub', 'App version: ' + APP_VERSION));
       return;
     }
     list.forEach((v) => box.appendChild(row(v, play)));
+    box.appendChild(el('div', 'sub', 'App version: ' + APP_VERSION));
   }
   $('tab-saved').addEventListener('click', () => { libTab = 'saved'; renderLibrary(); focusEl($('tab-saved')); });
   $('tab-history').addEventListener('click', () => { libTab = 'history'; renderLibrary(); focusEl($('tab-history')); });
@@ -790,7 +797,7 @@
     '480': [854, 480, 'large', '480p'], 'auto': [600, 338, 'default', 'Auto']
   };
   const Q_ORDER = ['1080', '720', '480', 'auto'];
-  let qPref = String(store.get('quality', CFG.quality || '1080'));
+  let qPref = String(store.get('quality', CFG.quality || '480'));
   if (!QUALITY[qPref]) qPref = '1080';
   let Q = QUALITY[qPref];
   const Q_NAMES = { tiny: '144p', small: '240p', medium: '360p', large: '480p', hd720: '720p',
@@ -867,6 +874,7 @@
     setPlayerMsg('');
     lastFocus.player = null;
     go('player');
+    setLoading(true);
     fitPlayer();
     showUI();
     focusEl($('play-btn'));
@@ -884,7 +892,7 @@
     startTimer = setTimeout(() => {
       if (view !== 'player') return;
       if (!playerReady) setPlayerMsg('The YouTube player didn’t load. Check the connection, then go back and try again.');
-      else if (!isPlaying() && player.getPlayerState() !== 2) setPlayerMsg('Select ▶ to start.');
+      else if (!isPlaying() && player.getPlayerState() !== 2) { setLoading(false); setPlayerMsg('Select ▶ to start.'); }
     }, 8000);
   }
 
@@ -899,9 +907,20 @@
     } else player.pauseVideo();
     pendingId = null;
   }
+  // Small spinner while a video loads or buffers; the play button only shows once you can pause.
+  function setLoading(on) {
+    $('spinner').hidden = !on; $('ui').classList.toggle('loading', !!on);
+    if (view !== 'player') return;
+    const a = document.activeElement;
+    if (on && a && a.closest && a.closest('.ui-mid')) focusEl($('back-btn'));           // hidden buttons can't keep focus
+    else if (!on && !$('screen-player').contains(a)) focusEl($('play-btn'));
+    else if (!on && a === $('back-btn') && !uiHidden) focusEl($('play-btn'));
+  }
+
   function onStateChange(e) {
     const s = e.data;
     setPlayIcon(s);
+    setLoading(s === 3 || s === -1);
     if (s === 1) {
       setPlayerMsg('');
       if (!ccOn) captionsOff();
@@ -957,9 +976,10 @@
     else if (c === 2) t = 'This video link isn’t valid.';
     else if (c === 152 || c === 153) t = 'YouTube blocked the player on the glasses (error ' + c + '). Tell Claude this code.';
     else if (c) t = 'This video can’t play here (error ' + c + ').';
-    setPlayerMsg(t); setPlayIcon(2); showUI();
+    setLoading(false); setPlayerMsg(t); setPlayIcon(2); showUI();
   }
   function leavePlayer() {
+    setLoading(false);
     clearTimeout(startTimer); clearTimeout(uiTimer);
     uiHidden = false; $('ui').classList.remove('off');
     if (playerReady) {
@@ -1074,6 +1094,20 @@
       h('seekforward', () => seek(10));
     } catch (e) { /* ignore */ }
   }
+
+  // ================= self-update =================
+  // The glasses keep an old copy of the app for a while. If a newer version is online, reload it once.
+  (async () => {
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+      const live = (await r.json()).version;
+      if (live && live !== APP_VERSION && sessionStorage.getItem('tl-upd') !== live) {
+        sessionStorage.setItem('tl-upd', live);
+        const u = new URL(location.href); u.searchParams.set('v', live.replace(/\W+/g, '-'));
+        location.replace(u.toString());
+      }
+    } catch (e) { /* offline: keep this copy */ }
+  })();
 
   // ================= start =================
   setQBtn();

@@ -12,9 +12,9 @@ window.TUBELENS_CONFIG = {
   // "none", "moderate" or "strict".
   safeSearch: "moderate",
 
-  // Starting video quality: "1080", "720", "480" or "auto".
-  // You can also change it on the glasses with the quality button in the player.
-  quality: "1080",
+  // Starting video quality: "480" (recommended: sharp on the lens, smooth on the glasses' connection),
+  // "720", "1080" or "auto". The quality button in the player changes it too.
+  quality: "480",
 
   // Videos per page (1 to 50).
   maxResults: 15
