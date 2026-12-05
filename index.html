@@ -60,6 +60,30 @@
   .sub{margin-top:4px;font-size:15px;color:#aaa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
   /* compact rows (library) */
+  /* radio */
+  .nowbar{flex:none;margin:0 14px 8px;height:46px;display:flex;align-items:center;gap:10px;padding:0 14px;background:#2a1414;border-radius:12px;font-size:16px;text-align:left}
+  .nowbar .eq{width:10px;height:10px;border-radius:50%;background:#ff4a3d;box-shadow:0 0 0 4px rgba(255,74,61,.25)}
+  .nowbar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st{flex:none;display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px;border-radius:12px}
+  .st:focus{outline:3px solid #fff;outline-offset:2px;background:#1f1f1f}
+  .st-ic{flex:none;width:52px;height:52px;border-radius:12px;overflow:hidden;display:grid;place-items:center;font-size:22px;font-weight:800;color:#fff;
+    background:linear-gradient(135deg,#ff4a3d,#7a1fd6)}
+  .st-ic img{width:100%;height:100%;object-fit:cover;background:#fff}
+  .st .nm{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st .tx{flex:1;min-width:0}
+  .st .live{flex:none;font-size:12px;font-weight:800;color:#ff4a3d}
+  .rp{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 24px;text-align:center;transition:opacity .4s}
+  .rp.off{opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
+  .rp-art{width:150px;height:150px;border-radius:26px;overflow:hidden;display:grid;place-items:center;font-size:62px;font-weight:800;color:#fff;
+    background:linear-gradient(135deg,#ff4a3d,#7a1fd6);margin-bottom:6px}
+  .rp-art img{width:100%;height:100%;object-fit:cover;background:#fff}
+  .rp-name{font-size:23px;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rp-sub{font-size:15px;color:#aaa;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rp-status{font-size:15px;color:#ff8a80;min-height:20px}
+  .rp-ctl{display:flex;gap:14px;align-items:center;margin-top:8px}
+  .rp-ctl .round{background:#272727}
+  .rp-ctl #rp-save.on{color:#ffd23f}
+  .rp-hint{margin-top:10px;font-size:13px;color:#777}
   .row{flex:none;display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:6px;border-radius:12px}
   .row:focus{outline:3px solid #fff;outline-offset:2px;background:#1f1f1f}
   .row .thumb{width:200px;flex:none}
@@ -142,6 +166,7 @@
   <section id="screen-home" class="screen" aria-label="Home">
     <div class="header">
       <div class="logo" id="logo"></div>
+      <button class="icon-btn" id="home-radio" type="button" aria-label="Radio"></button>
       <button class="icon-btn" id="home-search" type="button" aria-label="Search"></button>
       <button class="icon-btn" id="home-library" type="button" aria-label="Library"></button>
     </div>
@@ -168,6 +193,36 @@
       <button class="pill" id="results-query" type="button"></button>
     </div>
     <div class="feed" id="results-feed"></div>
+  </section>
+
+  <!-- RADIO -->
+  <section id="screen-radio" class="screen" aria-label="Radio" hidden>
+    <div class="header">
+      <button class="icon-btn" id="radio-back" type="button" aria-label="Back"></button>
+      <div class="h-title">Radio</div>
+      <button class="icon-btn" id="radio-search" type="button" aria-label="Search stations"></button>
+    </div>
+    <button class="nowbar" id="radio-now" type="button" hidden></button>
+    <div class="chips" id="radio-chips"></div>
+    <div class="feed" id="radio-feed"></div>
+  </section>
+
+  <!-- RADIO PLAYER -->
+  <section id="screen-radioplay" class="screen" aria-label="Radio player" hidden>
+    <div class="rp" id="rp-ui">
+      <div class="rp-art" id="rp-art"></div>
+      <div class="rp-name" id="rp-name"></div>
+      <div class="rp-sub" id="rp-sub"></div>
+      <div class="rp-status" id="rp-status"></div>
+      <div class="rp-ctl">
+        <button class="round" id="rp-back" type="button" aria-label="Back"></button>
+        <button class="round" id="rp-vdown" type="button" aria-label="Volume down"></button>
+        <button class="round big" id="rp-play" type="button" aria-label="Play or pause"></button>
+        <button class="round" id="rp-vup" type="button" aria-label="Volume up"></button>
+        <button class="round" id="rp-save" type="button" aria-label="Save station"></button>
+      </div>
+      <div class="rp-hint">The screen goes dark while playing. Swipe or pinch to bring it back.</div>
+    </div>
   </section>
 
   <!-- LIBRARY -->
@@ -217,7 +272,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2026-12-05 smooth';
+  const APP_VERSION = '2026-12-05 radio';
   const CFG = Object.assign({ apiKey: '', regionCode: 'FR', language: 'fr', safeSearch: 'moderate', maxResults: 15, quality: '480' },
                             window.TUBELENS_CONFIG || {});
   const $ = (id) => document.getElementById(id);
@@ -250,6 +305,11 @@
 
   $('logo').innerHTML = '<img src="logo.svg" alt="" width="40" height="40"><span>TubeLens</span>';
   setIcon('home-search', 'search'); setIcon('home-library', 'library');
+  ICON.radio = S('<rect x="3" y="8" width="18" height="12" rx="3" ' + st + '/><path d="M7 8l9-4.5" ' + st + '/><circle cx="15.5" cy="14" r="2.6" ' + st + '/><path d="M6.5 12.5h3M6.5 15.5h3" ' + st + '/>');
+  ICON.star = S('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" ' + st + '/>');
+  ICON.starOn = S('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>');
+  setIcon('home-radio', 'radio'); setIcon('radio-back', 'back'); setIcon('radio-search', 'search');
+  setIcon('rp-back', 'back'); setIcon('rp-vdown', 'volDown'); setIcon('rp-vup', 'volUp'); setIcon('rp-play', 'play'); setIcon('rp-save', 'star');
   setIcon('search-back', 'back'); setIcon('results-back', 'back'); setIcon('library-back', 'back');
   setIcon('rew-btn', 'rew'); setIcon('play-btn', 'play'); setIcon('fwd-btn', 'fwd');
   setIcon('back-btn', 'back'); setIcon('vdown-btn', 'volDown'); setIcon('vup-btn', 'volUp');
@@ -509,7 +569,8 @@
     const prev = $('screen-' + view);
     if (prev.contains(document.activeElement)) lastFocus[view] = document.activeElement;
     if (view === 'player' && v !== 'player') leavePlayer();
-    ['home', 'search', 'results', 'library', 'player'].forEach((n) => { $('screen-' + n).hidden = n !== v; });
+    ['home', 'search', 'results', 'library', 'player', 'radio', 'radioplay'].forEach((n) => { $('screen-' + n).hidden = n !== v; });
+    if (v !== 'radioplay') rpWake(true);
     view = v;
     $('app').classList.toggle('in-player', v === 'player');
   }
@@ -529,6 +590,7 @@
     if (v === 'player' && !current) v = 'home';
     show(v);
     if (v === 'library') renderLibrary();
+    if (v === 'radio') renderRadioNow();
     restoreFocus();
   });
   function restoreFocus() {
@@ -541,6 +603,8 @@
     else if (view === 'search') focusEl(qInput.value.trim() ? keyEl('GO') : keyEl('a'));
     else if (view === 'results') focusEl(first($('results-feed')) || $('results-back'));
     else if (view === 'library') focusEl(first($('library-feed')) || $('tab-saved'));
+    else if (view === 'radio') focusEl(first($('radio-feed')) || $('radio-chips').querySelector('.on') || $('radio-back'));
+    else if (view === 'radioplay') focusEl($('rp-play'));
     else focusEl($('play-btn'));
   }
 
@@ -586,6 +650,10 @@
     if (view === 'player') {
       if (uiHidden && NAV_KEYS.includes(k)) { e.preventDefault(); showUI(); return; } // first press only wakes the controls
       showUI();
+    }
+    if (view === 'radioplay') {
+      if (rpHidden && NAV_KEYS.includes(k)) { e.preventDefault(); rpWake(); return; }
+      rpWake();
     }
     if (k.startsWith('Arrow')) { e.preventDefault(); moveFocus(k); return; }
     if (e.target === qInput) {
@@ -643,7 +711,7 @@
       if (seq === homeSeq) notice(box, e.reason === 'nokey' ? 'Almost there' : 'Could not load videos', explain(e));
     }
   }
-  $('home-search').addEventListener('click', () => { qInput.value = ''; refreshSuggest(); setMsg(''); go('search'); });
+  $('home-search').addEventListener('click', () => { searchMode = 'yt'; qInput.placeholder = 'Search'; qInput.value = ''; refreshSuggest(); setMsg(''); go('search'); });
   $('home-library').addEventListener('click', () => { libTab = 'saved'; renderLibrary(); go('library'); });
 
   // ================= SEARCH =================
@@ -687,6 +755,7 @@
   let sugTimer = null, sugReq = 0;
   function refreshSuggest() {
     clearTimeout(sugTimer);
+    if (searchMode === 'radio') { renderSuggest(store.get('radioRecents', []).slice(0, 5), true); return; }
     const q = qInput.value.trim();
     if (!q) { renderSuggest(store.get('recents', []).slice(0, 5), true); return; }
     sugTimer = setTimeout(async () => {
@@ -717,6 +786,7 @@
   // ================= RESULTS =================
   let lastQuery = '', searching = false;
   async function runSearch(raw) {
+    if (searchMode === 'radio') { radioSearch(raw); return; }
     const q = String(raw || '').trim();
     if (!q) { setMsg('Type something to search.'); focusEl(keyEl('a')); return; }
     if (searching) return;
@@ -864,6 +934,7 @@
   }
 
   async function play(v) {
+    stopRadio();
     current = v;
     ccOn = false; setCCBtn();
     $('p-title').textContent = v.title;
@@ -1094,6 +1165,222 @@
       h('seekforward', () => seek(10));
     } catch (e) { /* ignore */ }
   }
+
+  // ================= RADIO (Radio Browser: free public directory of internet radio) =================
+  let searchMode = 'yt';
+  const RB_HOSTS = ['de1.api.radio-browser.info', 'de2.api.radio-browser.info', 'fi1.api.radio-browser.info', 'nl1.api.radio-browser.info', 'at1.api.radio-browser.info'];
+  let rbHost = null;
+  async function rb(path, params) {
+    const qs = new URLSearchParams(params || {}).toString();
+    const hosts = rbHost ? [rbHost].concat(RB_HOSTS.filter((h) => h !== rbHost)) : RB_HOSTS.slice().sort(() => Math.random() - 0.5);
+    for (const h of hosts) {
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 7000);
+      try {
+        const r = await fetch('https://' + h + '/json/' + path + (qs ? '?' + qs : ''), { signal: ctl.signal });
+        clearTimeout(to);
+        if (r.ok) { rbHost = h; return await r.json(); }
+      } catch (e) { clearTimeout(to); }
+    }
+    throw new Error('Radio directory unreachable');
+  }
+  // Only stations that a secure web page can play directly (https, plain MP3/AAC/Ogg streams).
+  function toStation(x) {
+    const url = x.url_resolved || x.url || '';
+    const fav = x.favicon && /^https:/.test(x.favicon) ? x.favicon : '';
+    return { id: x.stationuuid, name: (x.name || '').trim(), url, favicon: fav, country: x.countrycode || x.country || '',
+             tags: (x.tags || '').split(',').map((t) => t.trim()).filter(Boolean).slice(0, 3).join(', '), bitrate: x.bitrate || 0,
+             votes: x.votes || 0, clicks: x.clickcount || 0, hls: !!x.hls };
+  }
+  const playable = (s) => /^https:/.test(s.url) && !s.hls && s.name;
+  // Hand-picked: long-running fan stations with secure streams.
+  const PICKS = {
+    jpop: [{ id: 'pick-listenmoe-j', name: 'LISTEN.moe — J-pop & anime', url: 'https://listen.moe/fallback', favicon: '', country: 'JP', tags: 'jpop, anime', bitrate: 128 }],
+    kpop: [{ id: 'pick-listenmoe-k', name: 'LISTEN.moe — K-pop', url: 'https://listen.moe/kpop/fallback', favicon: '', country: 'KR', tags: 'kpop', bitrate: 128 }]
+  };
+  const GENRES = [
+    ['mix', 'For you', null],
+    ['jpop', 'J-pop', ['jpop', 'j-pop', 'anime']],
+    ['kpop', 'K-pop', ['kpop', 'k-pop']],
+    ['electro', 'Electro', ['electronic', 'edm', 'house']],
+    ['lofi', 'Lo-fi', ['lofi', 'lo-fi', 'chillhop']],
+    ['rnb', 'R&B', ['rnb', 'r&b']],
+    ['rap', 'Rap', ['hip hop', 'hiphop', 'rap']]
+  ];
+  let radioTab = 'mix', radioSeq = 0;
+  const radioCache = {};
+  async function genreStations(key, per) {
+    if (radioCache[key]) return radioCache[key];
+    const g = GENRES.find((x) => x[0] === key);
+    const lists = await Promise.all(g[2].map((tag) => rb('stations/search', { tag, order: 'clickcount', reverse: 'true', hidebroken: 'true', is_https: 'true', limit: '40' }).catch(() => [])));
+    const seen = new Set(); let out = (PICKS[key] || []).slice();
+    out.forEach((s) => seen.add(s.url));
+    lists.flat().map(toStation).filter(playable).sort((a, b) => b.clicks - a.clicks).forEach((s) => {
+      const k = s.url.replace(/\/+$/, ''); if (seen.has(k) || seen.has(s.url)) return; seen.add(k); out.push(s);
+    });
+    out = out.slice(0, per || 30);
+    radioCache[key] = out;
+    return out;
+  }
+  async function mixStations() {
+    if (radioCache.mix) return radioCache.mix;
+    const parts = await Promise.all(GENRES.slice(1).map((g) => genreStations(g[0], 30).catch(() => [])));
+    const out = []; const seen = new Set();
+    for (let i = 0; i < 6; i++) parts.forEach((p) => { const s = p[i]; if (s && !seen.has(s.url)) { seen.add(s.url); out.push(s); } });
+    radioCache.mix = out;
+    return out;
+  }
+  const radioFavs = () => store.get('radioFavs', []);
+  const isRadioFav = (s) => radioFavs().some((x) => x.url === s.url);
+  function toggleRadioFav(s) {
+    let l = radioFavs(); const was = l.some((x) => x.url === s.url);
+    l = was ? l.filter((x) => x.url !== s.url) : [s].concat(l).slice(0, 50);
+    store.set('radioFavs', l); return !was;
+  }
+
+  function stIcon(s, cls) {
+    const d = el('div', cls);
+    if (s.favicon) { const i = el('img'); i.src = s.favicon; i.alt = ''; i.loading = 'lazy'; i.onerror = () => { i.remove(); d.textContent = (s.name || '?').charAt(0).toUpperCase(); }; d.appendChild(i); }
+    else d.textContent = (s.name || '?').replace(/^[^A-Za-z0-9]+/, '').charAt(0).toUpperCase() || '♪';
+    return d;
+  }
+  function stationRow(s) {
+    const b = el('button', 'st'); b.type = 'button';
+    b.appendChild(stIcon(s, 'st-ic'));
+    const t = el('div', 'tx');
+    t.appendChild(el('div', 'nm', s.name));
+    t.appendChild(el('div', 'sub', [s.country, s.tags, s.bitrate ? s.bitrate + ' kbps' : ''].filter(Boolean).join(' · ')));
+    b.appendChild(t);
+    if (radio.station && radio.station.url === s.url) b.appendChild(el('span', 'live', radio.playing ? 'ON AIR' : ''));
+    b.addEventListener('click', () => playStation(s));
+    return b;
+  }
+  function buildRadioChips() {
+    const box = $('radio-chips'); box.textContent = '';
+    GENRES.forEach(([key, name]) => {
+      const c = el('button', 'chip' + (key === radioTab ? ' on' : ''), name); c.type = 'button';
+      c.addEventListener('click', () => { if (radioTab === key && !radioQuery) return; radioTab = key; radioQuery = ''; buildRadioChips(); focusEl(box.querySelector('.on')); loadRadio(); });
+      box.appendChild(c);
+    });
+  }
+  let radioQuery = '';
+  async function loadRadio() {
+    const box = $('radio-feed'), seq = ++radioSeq;
+    box.textContent = '';
+    const favs = radioFavs();
+    if (favs.length && !radioQuery) { box.appendChild(el('div', 'sub', 'YOUR STATIONS')); favs.forEach((s) => box.appendChild(stationRow(s))); }
+    const loading = el('div', 'notice', 'Tuning in…'); box.appendChild(loading);
+    let list = [], err = null;
+    try {
+      if (radioQuery) list = (await rb('stations/search', { name: radioQuery, order: 'clickcount', reverse: 'true', hidebroken: 'true', is_https: 'true', limit: '40' })).map(toStation).filter(playable);
+      else list = radioTab === 'mix' ? await mixStations() : await genreStations(radioTab, 30);
+    } catch (e) { err = e; }
+    if (seq !== radioSeq) return;
+    loading.remove();
+    box.appendChild(el('div', 'sub', radioQuery ? 'RESULTS FOR “' + radioQuery.toUpperCase() + '”' : (GENRES.find((g) => g[0] === radioTab)[1].toUpperCase() + ' STATIONS')));
+    if (err) notice(box, 'Can’t reach the radio directory', 'Check the connection and try again.');
+    else if (!list.length) notice(box, null, 'No stations found. Try another name or genre.');
+    list.forEach((s) => box.appendChild(stationRow(s)));
+    if (view === 'radio' && !$('screen-radio').contains(document.activeElement)) defaultFocus();
+  }
+  function radioSearch(raw) {
+    const q = String(raw || '').trim();
+    if (!q) { setMsg('Type a station name.'); return; }
+    const r = store.get('radioRecents', []).filter((x) => x.toLowerCase() !== q.toLowerCase()); r.unshift(q); store.set('radioRecents', r.slice(0, 10));
+    radioQuery = q;
+    buildRadioChips();
+    $('radio-chips').querySelectorAll('.chip').forEach((c) => c.classList.remove('on'));
+    lastFocus.radio = null;
+    go('radio');
+    loadRadio();
+  }
+  $('home-radio').addEventListener('click', () => { buildRadioChips(); renderRadioNow(); go('radio'); if (!$('radio-feed').children.length) loadRadio(); });
+  $('radio-back').addEventListener('click', () => history.back());
+  $('radio-search').addEventListener('click', () => { searchMode = 'radio'; qInput.placeholder = 'Search stations'; qInput.value = ''; refreshSuggest(); setMsg(''); go('search'); });
+  $('radio-now').addEventListener('click', () => go('radioplay'));
+  function renderRadioNow() {
+    const b = $('radio-now');
+    if (!radio.station) { b.hidden = true; return; }
+    b.hidden = false; b.textContent = '';
+    b.appendChild(el('div', 'eq')); b.appendChild(el('span', null, (radio.playing ? 'Now playing: ' : 'Paused: ') + radio.station.name));
+  }
+
+  // ---------- radio player
+  const radio = { audio: null, station: null, playing: false };
+  let rpTimer = null, rpHidden = false;
+  function rpWake(silent) {
+    clearTimeout(rpTimer);
+    const was = rpHidden;
+    rpHidden = false; $('rp-ui').classList.remove('off');
+    if (was && view === 'radioplay' && !$('screen-radioplay').contains(document.activeElement)) focusEl($('rp-play'));
+    if (!silent && radio.playing && view === 'radioplay') rpTimer = setTimeout(() => {
+      if (view !== 'radioplay' || !radio.playing) return;
+      rpHidden = true; $('rp-ui').classList.add('off'); // black = see-through: the display looks off
+    }, 4000);
+  }
+  function rpStatus(t) { $('rp-status').textContent = t || ''; }
+  function rpSetPlaying(on) {
+    radio.playing = on;
+    $('rp-play').innerHTML = ICON[on ? 'pause' : 'play'];
+    renderRadioNow();
+    try { navigator.mediaSession.playbackState = on ? 'playing' : 'paused'; } catch (e) { /* ignore */ }
+  }
+  function playStation(s) {
+    if (!radio.audio) {
+      radio.audio = new Audio();
+      radio.audio.preload = 'none';
+      radio.audio.volume = store.get('radioVol', 1);
+      radio.audio.addEventListener('playing', () => { rpStatus(''); rpSetPlaying(true); rpWake(); });
+      radio.audio.addEventListener('pause', () => { rpSetPlaying(false); rpWake(true); });
+      radio.audio.addEventListener('waiting', () => rpStatus('Buffering…'));
+      radio.audio.addEventListener('error', () => { rpSetPlaying(false); rpWake(true); rpStatus('This station isn’t working right now. Try another one.'); });
+    }
+    radio.station = s;
+    $('rp-art').textContent = ''; $('rp-art').appendChild(stIcon(s, 'rp-in'));
+    const inner = $('rp-art').firstChild; inner.style.cssText = 'width:100%;height:100%;display:grid;place-items:center';
+    $('rp-name').textContent = s.name;
+    $('rp-sub').textContent = [s.country, s.tags, s.bitrate ? s.bitrate + ' kbps' : ''].filter(Boolean).join(' · ');
+    setRpSave();
+    rpStatus('Connecting…');
+    radio.audio.src = s.url;
+    const p = radio.audio.play();
+    if (p && p.catch) p.catch((e) => { if (e && e.name === 'NotAllowedError') rpStatus('Select ▶ to start.'); });
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: s.name, artist: s.tags || 'Radio', album: 'TubeLens Radio', artwork: s.favicon ? [{ src: s.favicon, sizes: '256x256' }] : [] });
+      navigator.mediaSession.setActionHandler('play', () => radio.audio.play());
+      navigator.mediaSession.setActionHandler('pause', () => radio.audio.pause());
+    } catch (e) { /* ignore */ }
+    if (!/^pick-/.test(s.id || '')) rb('url/' + s.id).catch(() => {}); // counts the play for the directory, as it asks
+    lastFocus.radioplay = null;
+    go('radioplay');
+    rpWake(true);
+  }
+  function stopRadio() {
+    if (radio.audio) { try { radio.audio.pause(); radio.audio.removeAttribute('src'); radio.audio.load(); } catch (e) { /* ignore */ } }
+    radio.playing = false; radio.station = null; renderRadioNow();
+  }
+  function setRpSave() {
+    const on = radio.station && isRadioFav(radio.station);
+    $('rp-save').innerHTML = ICON[on ? 'starOn' : 'star']; $('rp-save').classList.toggle('on', !!on);
+  }
+  $('rp-play').addEventListener('click', () => {
+    if (!radio.audio || !radio.station) return;
+    if (radio.playing) radio.audio.pause();
+    else { rpStatus('Connecting…'); radio.audio.src = radio.station.url; radio.audio.play().catch(() => rpStatus('Select ▶ to start.')); } // reconnect to live
+  });
+  function rpVolume(d) {
+    if (!radio.audio) return;
+    const v = Math.max(0, Math.min(1, Math.round((radio.audio.volume + d) * 10) / 10));
+    radio.audio.volume = v; store.set('radioVol', v); toast('Volume ' + Math.round(v * 100) + '%', 1200);
+  }
+  $('rp-vdown').addEventListener('click', () => rpVolume(-0.1));
+  $('rp-vup').addEventListener('click', () => rpVolume(0.1));
+  $('rp-save').addEventListener('click', () => {
+    if (!radio.station) return;
+    const on = toggleRadioFav(radio.station); setRpSave();
+    toast(on ? 'Station saved' : 'Station removed', 1400);
+    if (!radioQuery) loadRadio();
+  });
+  $('rp-back').addEventListener('click', () => history.back());
 
   // ================= self-update =================
   // The glasses keep an old copy of the app for a while. If a newer version is online, reload it once.

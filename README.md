@@ -8,6 +8,8 @@ A YouTube-style app made for the 600×600 display on the glasses, steered with t
 - **Player:** full screen. The controls hide while the video plays and come back on any swipe or pinch.
   Subtitles start off (the CC button turns them on). Videos start at 480p, which is sharp on the lens and smooth
   on the glasses' connection; the quality button switches to 720p, 1080p or Auto. Save keeps a video in your Library.
+- **Radio (radio icon on Home):** internet radio from the free Radio Browser directory, with tabs for J-pop, K-pop,
+  Electro, Lo-fi, R&B and Rap, station search, saved stations, and a player that goes dark while the sound plays.
 - **Library:** your saved videos and watch history. Videos resume where you stopped.
 
 ## 1. Put the app on GitHub Pages
