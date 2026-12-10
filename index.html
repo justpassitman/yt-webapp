@@ -123,7 +123,7 @@
   .spinner{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;
     border:4px solid rgba(255,255,255,.18);border-top-color:#ff4a3d;animation:spin .8s linear infinite;pointer-events:none}
   @keyframes spin{to{transform:rotate(360deg)}}
-  .ui.loading .ui-mid{visibility:hidden}
+  .ui.loading #play-btn{opacity:0} /* spinner takes its place; buttons stay focusable so the focus isn't lost */
   #player{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0}
   .shield{position:absolute;inset:0}
   .ui{position:absolute;inset:0;transition:opacity .35s}
@@ -139,7 +139,14 @@
   .round:focus,.ctl:focus{background:#f1f1f1;color:#0f0f0f;outline:none}
   .ui-bottom{position:absolute;left:0;right:0;bottom:0;padding:0 14px 14px}
   .time-row{display:flex;justify-content:space-between;font-size:14px;color:#ddd;font-variant-numeric:tabular-nums;padding:0 2px 6px}
-  .bar{position:relative;height:4px;background:rgba(255,255,255,.3);border-radius:2px;margin-bottom:12px}
+  .bar{position:relative;display:block;width:100%;height:4px;padding:0;background:rgba(255,255,255,.3);border-radius:2px;margin-bottom:12px;pointer-events:auto}
+  .bar:focus{outline:none;height:12px;border-radius:6px;box-shadow:0 0 0 3px #fff;margin-top:-8px}
+  .bar:focus #p-dot{width:24px;height:24px;margin-left:-12px}
+  #seek-pop{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);background:rgba(0,0,0,.78);border-radius:16px;padding:10px 22px;text-align:center;z-index:25;pointer-events:none}
+  #seek-pop b{display:block;font-size:40px;font-weight:800;font-variant-numeric:tabular-nums}
+  #seek-pop span{font-size:18px;color:#ff6b6b;font-weight:700}
+  #net-dot{position:absolute;top:14px;right:14px;width:14px;height:14px;border-radius:50%;background:#666;z-index:30;pointer-events:none;transition:background .6s}
+  #net-dot.g{background:#2bd96b;box-shadow:0 0 8px #2bd96b}#net-dot.o{background:#ffa31a;box-shadow:0 0 8px #ffa31a}#net-dot.r{background:#ff3b3b;box-shadow:0 0 8px #ff3b3b}
   #p-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:#f00;border-radius:2px}
   #p-dot{position:absolute;top:50%;width:13px;height:13px;margin-left:-6px;transform:translateY(-50%);background:#f00;border-radius:50%;left:0}
   .ctl-row{display:flex;gap:8px}
@@ -255,7 +262,7 @@
       </div>
       <div class="ui-bottom">
         <div class="time-row"><span id="t-cur">0:00</span><span id="q-now"></span><span id="t-dur">0:00</span></div>
-        <div class="bar"><div id="p-fill"></div><div id="p-dot"></div></div>
+        <button class="bar" id="p-bar" type="button" aria-label="Seek: swipe left or right"><div id="p-fill"></div><div id="p-dot"></div></button>
         <div class="ctl-row">
           <button class="ctl" id="back-btn" type="button" aria-label="Back"></button>
           <button class="ctl" id="vdown-btn" type="button" aria-label="Volume down"></button>
@@ -267,6 +274,8 @@
         </div>
       </div>
     </div>
+    <div id="seek-pop" hidden><b id="seek-t"></b><span id="seek-d"></span></div>
+    <div id="net-dot" hidden></div>
     <div id="player-msg" hidden></div>
   </section>
 
@@ -278,7 +287,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2026-12-05 eco';
+  const APP_VERSION = '2026-12-10 fit link';
   const CFG = Object.assign({ apiKey: '', regionCode: 'FR', language: 'fr', safeSearch: 'moderate', maxResults: 15, quality: '480' },
                             window.TUBELENS_CONFIG || {});
   const $ = (id) => document.getElementById(id);
@@ -296,8 +305,8 @@
     play: S('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>'),
     pause: S('<path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/>'),
     replay: S('<path d="M5 12a7 7 0 1 0 2.2-5.1" ' + st + '/><path d="M5 4v4.5h4.5" ' + st + '/>'),
-    rew: S('<path d="M12 5a7.5 7.5 0 1 1-7 4.8" ' + st + '/><path d="M12 1.8v6.4L8 5z" fill="currentColor"/><text x="12.2" y="16" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" font-family="Arial">10</text>'),
-    fwd: S('<path d="M12 5a7.5 7.5 0 1 0 7 4.8" ' + st + '/><path d="M12 1.8v6.4L16 5z" fill="currentColor"/><text x="11.8" y="16" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" font-family="Arial">10</text>'),
+    rew: S('<path d="M11.5 6.5v11L3.5 12z" fill="currentColor"/><path d="M20.5 6.5v11L12.5 12z" fill="currentColor"/>'),
+    fwd: S('<path d="M12.5 6.5v11l8-5.5z" fill="currentColor"/><path d="M3.5 6.5v11l8-5.5z" fill="currentColor"/>'),
     volDown: S('<path d="M3.5 9h4l5-4v14l-5-4h-4z" fill="currentColor"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5" ' + st + '/>'),
     volUp: S('<path d="M3.5 9h4l5-4v14l-5-4h-4z" fill="currentColor"/><path d="M16 9a4.5 4.5 0 0 1 0 6M18.6 6.4a8 8 0 0 1 0 11.2" ' + st + '/>'),
     cc: S('<rect x="2.5" y="5" width="19" height="14" rx="3" ' + st + '/><text x="12" y="15.4" font-size="7.6" font-weight="700" text-anchor="middle" fill="currentColor" font-family="Arial">CC</text>'),
@@ -654,8 +663,11 @@
   document.addEventListener('keydown', (e) => {
     const k = e.key;
     if (view === 'player') {
+      // controls hidden: swipe left/right seeks straight away
+      if (uiHidden && playerReady && current && !current.live && (k === 'ArrowLeft' || k === 'ArrowRight')) { e.preventDefault(); focusEl($('p-bar')); seekStep(k === 'ArrowRight' ? 1 : -1); return; }
       if (uiHidden && NAV_KEYS.includes(k)) { e.preventDefault(); showUI(); return; } // first press only wakes the controls
       showUI();
+      if (document.activeElement === $('p-bar') && (k === 'ArrowLeft' || k === 'ArrowRight')) { e.preventDefault(); seekStep(k === 'ArrowRight' ? 1 : -1); return; }
     }
     if (view === 'radioplay') {
       if (rpHidden && NAV_KEYS.includes(k)) { e.preventDefault(); rpWake(); return; }
@@ -870,14 +882,41 @@
   // and scaled down to fit the glasses, so it streams 1080p or higher whenever the video has it.
   const QUALITY = {
     '1080': [1920, 1080, 'hd1080', '1080p'], '720': [1280, 720, 'hd720', '720p'],
-    '480': [854, 480, 'large', '480p'], 'auto': [600, 338, 'default', 'Auto'],
+    '480': [854, 480, 'large', '480p'], '360': [640, 360, 'medium', '360p'], '240': [426, 240, 'small', '240p'],
+    '144': [356, 200, 'tiny', '144p'], 'auto': [600, 338, 'default', 'Auto'],
     eco: [356, 200, 'tiny', 'Eco']
   };
+  // "Fit": the player is drawn at the size whose stream the glasses' connection can carry, measured on the spot.
+  // (Measured on the glasses: about 0.6 Mb/s at home, 0.33 Mb/s outside on the phone.)
+  QUALITY.fit = QUALITY['360'].slice(0, 3).concat('Fit');
   let ecoOn = !!store.get('eco', false);
-  const Q_ORDER = ['1080', '720', '480', 'auto'];
-  let qPref = String(store.get('quality', CFG.quality || '480'));
-  if (!QUALITY[qPref]) qPref = '1080';
-  let Q = ecoOn ? QUALITY.eco : QUALITY[qPref];
+  const Q_ORDER = ['fit', '1080', '720', '480', '360', '240', 'auto'];
+  if (!store.get('qFitMigrated', false)) { store.set('qFitMigrated', true); if (String(store.get('quality', '480')) === '480') store.set('quality', 'fit'); }
+  let qPref = String(store.get('quality', 'fit'));
+  if (!QUALITY[qPref]) qPref = 'fit';
+  const link = { bps: +store.get('linkBps', 0) || 0, t: 0 };
+  function fitKey(bps) { const m = bps / 1e6; return m >= 1.0 ? '480' : m >= 0.55 ? '360' : m >= 0.27 ? '240' : '144'; }
+  function qFor(pref) { if (pref !== 'fit') return QUALITY[pref]; const k = link.bps ? fitKey(link.bps) : '240'; return QUALITY[k].slice(0, 3).concat('Fit ' + QUALITY[k][3]); }
+  let Q = ecoOn ? QUALITY.eco : qFor(qPref);
+  // Quick connection check: a small download from the SpeedLens test server, timed without the start-up wait.
+  async function measureLink() {
+    if (Date.now() - link.t < 180000) return link.bps;
+    link.t = Date.now();
+    const one = async (n) => {
+      const t0 = performance.now();
+      const r = await fetch('https://speedlens.sy91es.workers.dev/down?bytes=' + n + '&r=' + Math.random(), { cache: 'no-store' });
+      const t1 = performance.now(); const b = await r.arrayBuffer(); const t2 = performance.now();
+      return b.byteLength * 8 / Math.max(0.05, (t2 - t1) / 1000) * 0.85 + b.byteLength * 8 / ((t2 - t0) / 1000) * 0.15;
+    };
+    try {
+      await one(16384); // wakes the connection
+      const v = await one(131072);
+      link.bps = link.bps ? link.bps * 0.4 + v * 0.6 : v;
+      store.set('linkBps', Math.round(link.bps));
+    } catch (e) { /* offline: keep the last value */ }
+    return link.bps;
+  }
+  setTimeout(() => measureLink().then(() => { if (qPref === 'fit' && !ecoOn) { Q = qFor('fit'); setQBtn(); } }), 1500);
   const Q_NAMES = { tiny: '144p', small: '240p', medium: '360p', large: '480p', hd720: '720p',
                     hd1080: '1080p', hd1440: '1440p', hd2160: '4K', highres: '4K+' };
   function fitPlayer() {
@@ -958,13 +997,19 @@
     showUI();
     focusEl($('play-btn'));
     const start = getPos(v.id);
+    if (qPref === 'fit' && !ecoOn) {
+      const before = Q[2];
+      await Promise.race([measureLink(), new Promise((r) => setTimeout(r, 4000))]);
+      Q = qFor('fit'); setQBtn(); fitPlayer();
+      if (player && playerReady && before !== Q[2]) { try { player.setSize(Q[0], Q[1]); } catch (e) { /* ignore */ } fitPlayer(); }
+    }
     try { await loadYT(); } catch (e) { setPlayerMsg(e.message); return; }
     if (current !== v) return;
     if (!player) {
       pendingId = v.id;
       createPlayer(v.id, start, 'www.youtube.com');
     } else if (playerReady) {
-      player.loadVideoById({ videoId: v.id, startSeconds: start || 0 });
+      player.loadVideoById({ videoId: v.id, startSeconds: start || 0, suggestedQuality: Q[2] });
     }
     if (start) toast('Resuming at ' + fmtTime(start));
     clearTimeout(startTimer);
@@ -991,7 +1036,7 @@
     $('spinner').hidden = !on; $('ui').classList.toggle('loading', !!on);
     if (view !== 'player') return;
     const a = document.activeElement;
-    if (on && a && a.closest && a.closest('.ui-mid')) focusEl($('back-btn'));           // hidden buttons can't keep focus
+    if (on) return;
     else if (!on && !$('screen-player').contains(a)) focusEl($('play-btn'));
     else if (!on && a === $('back-btn') && !uiHidden) focusEl($('play-btn'));
   }
@@ -1058,6 +1103,7 @@
     setLoading(false); setPlayerMsg(t); setPlayIcon(2); showUI();
   }
   function leavePlayer() {
+    clearTimeout(sk.timer); sk.target = null; $('seek-pop').hidden = true; $('net-dot').hidden = true;
     setLoading(false);
     clearTimeout(startTimer); clearTimeout(uiTimer);
     uiHidden = false; $('ui').classList.remove('off');
@@ -1087,8 +1133,38 @@
     player.setVolume(v); store.set('volume', v);
     toast('Volume ' + v + '%', 1200);
   }
-  $('rew-btn').addEventListener('click', () => seek(-10));
-  $('fwd-btn').addEventListener('click', () => seek(10));
+  // Fast seeking for the Neural Band: each swipe/pinch jumps further when repeated within 1.5 s
+  // (10 s, 30 s, 1, 2, 5, 10, 15 min); the jumps add up on a preview and the video moves once.
+  const SEEK_STEPS = [10, 30, 60, 120, 300, 600, 900];
+  const sk = { dir: 0, idx: 0, t: 0, target: null, timer: null };
+  function seekStep(dir) {
+    if (!playerReady || !current) return;
+    const now = Date.now();
+    sk.idx = sk.dir === dir && now - sk.t < 1500 ? Math.min(SEEK_STEPS.length - 1, sk.idx + 1) : 0;
+    sk.dir = dir; sk.t = now;
+    let dur = 0; try { dur = player.getDuration(); } catch (e) { /* ignore */ }
+    let base = sk.target; if (base == null) { try { base = player.getCurrentTime(); } catch (e) { base = 0; } }
+    const step = SEEK_STEPS[sk.idx];
+    sk.target = Math.max(0, Math.min(Math.max(0, (dur || 1e9) - 2), base + dir * step));
+    $('seek-t').textContent = fmtTime(sk.target) + (dur ? ' / ' + fmtTime(dur) : '');
+    $('seek-d').textContent = (dir > 0 ? '+' : '−') + (step < 60 ? step + ' s' : step / 60 + ' min') + (sk.idx < SEEK_STEPS.length - 1 ? '  ·  keep going for bigger jumps' : '');
+    $('seek-pop').hidden = false;
+    updateProgress(sk.target, dur);
+    clearTimeout(sk.timer); sk.timer = setTimeout(commitSeek, 900);
+    holdUI(8000);
+  }
+  function commitSeek() {
+    clearTimeout(sk.timer);
+    if (sk.target == null) return;
+    const t = sk.target; sk.target = null;
+    try { player.seekTo(t, true); } catch (e) { /* ignore */ }
+    setTimeout(() => { if (sk.target == null) $('seek-pop').hidden = true; }, 700);
+    holdUI(6000);
+  }
+  function holdUI(ms) { clearTimeout(uiTimer); uiHidden = false; $('ui').classList.remove('off'); uiTimer = setTimeout(hideUI, ms); }
+  $('rew-btn').addEventListener('click', () => seekStep(-1));
+  $('fwd-btn').addEventListener('click', () => seekStep(1));
+  $('p-bar').addEventListener('click', () => commitSeek());
   $('vdown-btn').addEventListener('click', () => volume(-10));
   $('vup-btn').addEventListener('click', () => volume(10));
   $('cc-btn').addEventListener('click', () => {
@@ -1123,7 +1199,7 @@
   }
   $('eco-btn').addEventListener('click', () => {
     ecoOn = !ecoOn; store.set('eco', ecoOn);
-    Q = ecoOn ? QUALITY.eco : QUALITY[qPref];
+    Q = ecoOn ? QUALITY.eco : qFor(qPref);
     setEcoBtn(); setQBtn();
     toast(ecoOn ? 'Eco: small player, low data, rest of the lens dark' : 'Eco off', 1800);
     reloadAtSize();
@@ -1131,10 +1207,10 @@
   $('q-btn').addEventListener('click', () => {
     if (ecoOn) { ecoOn = false; store.set('eco', false); setEcoBtn(); } // choosing a quality leaves Eco
     else qPref = Q_ORDER[(Q_ORDER.indexOf(qPref) + 1) % Q_ORDER.length];
-    Q = QUALITY[qPref];
+    Q = qFor(qPref);
     store.set('quality', qPref);
     setQBtn();
-    toast('Quality: ' + Q[3] + (qPref === 'auto' ? ' (YouTube decides)' : ''), 1500);
+    toast('Quality: ' + (qPref === 'fit' ? 'Fit (sized to your connection, now ' + Q[3].slice(4) + ')' : Q[3]) + (qPref === 'auto' ? ' (YouTube decides)' : ''), 1800);
     reloadAtSize();
   });
   function reloadAtSize() {
@@ -1149,6 +1225,17 @@
       if (!playing) setTimeout(() => { try { player.pauseVideo(); } catch (e) { /* ignore */ } }, 800);
     }
   }
+  // Dot (top right): green = 30 s+ loaded ahead, orange = playing but the reserve is smaller, red = buffering/recently stalled
+  let lastBuffering = 0;
+  setInterval(() => {
+    const dot = $('net-dot');
+    if (view !== 'player' || !playerReady || !current) { dot.hidden = true; return; }
+    let st = -1, ahead = 0;
+    try { st = player.getPlayerState(); const d = player.getDuration(), c = player.getCurrentTime(); ahead = Math.max(0, player.getVideoLoadedFraction() * d - c); } catch (e) { /* ignore */ }
+    if (st === 3) lastBuffering = Date.now();
+    dot.hidden = false;
+    dot.className = st === 3 || Date.now() - lastBuffering < 15000 ? 'r' : ahead >= 30 || (current.live && ahead >= 8) ? 'g' : 'o';
+  }, 1000);
   function showActualQuality() {
     let q = '';
     try { q = player.getPlaybackQuality(); } catch (e) { /* not available */ }
