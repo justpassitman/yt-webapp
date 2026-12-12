@@ -170,6 +170,115 @@
   #app.in-player #toast{bottom:auto;top:96px}
   #toast{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);max-width:90%;padding:11px 18px;font-size:16px;
     color:#0f0f0f;background:#f1f1f1;border-radius:10px;pointer-events:none;z-index:9;text-align:center}
+  /* ================= Theme "Cyber" (12-12): neon cyberpunk, made for a see-through display =================
+     Black stays black (transparent on the lens). Neon cyan / magenta / yellow on near-black, cut corners, HUD
+     labels. The focused element is the yellow one, with a soft breathing glow (only it animates: cheap to draw).
+     YouTube red marks what is live/now. */
+  :root{--cy:#00f0ff;--mg:#ff2a6d;--yl:#fcee0a;--ink:#05060a;--mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
+    --panel:linear-gradient(135deg,transparent 10px,rgba(0,240,255,.085) 10px);--edge:inset 3px 0 0 var(--cy)}
+  #app{background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 3px),
+    radial-gradient(110% 60% at 0% 0%,rgba(0,240,255,.13),transparent 55%),radial-gradient(90% 60% at 100% 100%,rgba(255,42,109,.12),transparent 60%),#05060a}
+  @keyframes nhalo{0%,100%{box-shadow:0 0 0 2px var(--yl),0 0 12px 2px rgba(252,238,10,.55)}50%{box-shadow:0 0 0 2px var(--yl),0 0 22px 6px rgba(252,238,10,.75)}}
+  @keyframes livepulse{0%,100%{box-shadow:0 0 4px 0 rgba(255,42,109,.6)}50%{box-shadow:0 0 12px 3px rgba(255,42,109,.95)}}
+  button:focus{outline:none}
+  /* header: logo + version and update date */
+  .header{height:62px;padding:0 10px 0 12px;box-shadow:inset 0 -1px 0 rgba(0,240,255,.22)}
+  .logo{gap:10px;font-size:20px;letter-spacing:.5px;text-transform:uppercase}
+  .logo img{width:40px;height:40px;filter:drop-shadow(0 0 7px rgba(0,240,255,.6))}
+  .logo .nm{color:#fff;text-shadow:0 0 8px rgba(0,240,255,.8),2px 0 0 rgba(255,42,109,.55)}
+  .logo .ver{display:flex;flex-direction:column;justify-content:center;line-height:1.2;padding-left:9px;border-left:2px solid var(--mg);font-family:var(--mono);text-transform:none;letter-spacing:0}
+  .logo .ver b{font-size:12px;font-weight:700;color:var(--yl);white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+  .logo .ver i{font-style:normal;font-size:11.5px;color:#7fe9f2;white-space:nowrap}
+  .icon-btn{border-radius:10px;background:rgba(0,240,255,.07);box-shadow:inset 0 0 0 1px rgba(0,240,255,.45),0 0 8px rgba(0,240,255,.18);color:#bff9ff}
+  .icon-btn:focus{background:var(--yl);color:#05060a;animation:nhalo 1.5s ease-in-out infinite}
+  .pill,#q{border-radius:4px;background:rgba(0,240,255,.06);border:1px solid rgba(0,240,255,.45)}
+  #q:focus{border-color:var(--yl);box-shadow:0 0 14px 2px rgba(252,238,10,.45)}
+  /* sections: HUD labels */
+  .section{font-family:var(--mono);font-size:13.5px;letter-spacing:2px;color:var(--cy);padding:12px 4px 0;text-shadow:0 0 6px rgba(0,240,255,.6)}
+  .section::before{content:'//';color:var(--mg);margin-right:2px}
+  .section .dot{background:var(--mg);border-radius:1px;transform:rotate(45deg);animation:livepulse 1.6s ease-in-out infinite}
+  .section .count{color:var(--yl)}
+  /* cards, rows, videos */
+  .thumb,.card .thumb,.vrow .thumb{border-radius:3px;background:#0c0f16;box-shadow:inset 0 0 0 1px rgba(0,240,255,.18)}
+  .card,.row,.vrow{border-radius:4px;transition:transform .14s}
+  .row,.vrow{background:var(--panel);box-shadow:var(--edge)}
+  .card:focus,.row:focus,.vrow:focus{background:linear-gradient(135deg,transparent 10px,rgba(252,238,10,.12) 10px);animation:nhalo 1.5s ease-in-out infinite;transform:scale(1.01)}
+  .row:focus .name,.card:focus .t1,.vrow:focus .t1{color:var(--yl)}
+  .t2{color:#9fb3c8}.t3{color:#6f8296}
+  .tag{border-radius:2px;font-family:var(--mono);letter-spacing:.5px}
+  .tag.live{background:var(--mg);color:#fff;animation:livepulse 1.6s ease-in-out infinite}
+  .tag.viewers,.tag.dur{background:rgba(5,6,10,.85);color:var(--cy);box-shadow:inset 0 0 0 1px rgba(0,240,255,.4)}
+  .avatar{box-shadow:0 0 0 1px rgba(0,240,255,.35)}
+  .avatar.on{box-shadow:0 0 0 2.5px #05060a,0 0 0 4.5px var(--mg),0 0 12px 3px rgba(255,42,109,.6)}
+  .watched{background:linear-gradient(90deg,var(--cy),var(--mg))}
+  /* hub pieces */
+  .orb .ring{background:linear-gradient(160deg,#1b2230,#0c0f16);box-shadow:inset 0 0 0 1px rgba(0,240,255,.3)}
+  .orb.tw .ring{background:conic-gradient(from 200deg,#7b2fff,#d1a8ff,#9147ff,#ff2a6d,#7b2fff);box-shadow:0 0 18px 4px rgba(145,71,255,.8)}
+  .orb.kk .ring{background:conic-gradient(from 200deg,#2fbf00,#c2ff9a,#53fc18,#00f0ff,#2fbf00);box-shadow:0 0 18px 4px rgba(83,252,24,.65)}
+  .orb .ring .avatar{box-shadow:0 0 0 3px #05060a}
+  .orb .vw{background:var(--mg);border-radius:2px;font-family:var(--mono);box-shadow:0 0 8px rgba(255,42,109,.8)}
+  .orb .nm{font-family:var(--mono);font-size:12px;color:#6f8296}
+  .orb.live .nm{color:#e6fbff}
+  .orb:focus .ring{outline:none;animation:nhalo 1.5s ease-in-out infinite}
+  .orb:focus .nm{color:var(--yl)}
+  .wcard .thumb{border-radius:4px;box-shadow:0 8px 22px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,240,255,.25)}
+  .wcard .thumb::after{content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(var(--cy),var(--cy)) top left/18px 2px no-repeat,linear-gradient(var(--cy),var(--cy)) top left/2px 18px no-repeat,
+    linear-gradient(var(--mg),var(--mg)) bottom right/18px 2px no-repeat,linear-gradient(var(--mg),var(--mg)) bottom right/2px 18px no-repeat}
+  .wcard .ov .t1{font-family:var(--mono);letter-spacing:.3px}
+  .wcard:focus .thumb,.wcard.tw:focus .thumb,.wcard.kk:focus .thumb{animation:nhalo 1.5s ease-in-out infinite}
+  .wcard:focus .ov .t1{color:var(--yl)}
+  /* buttons */
+  .chip{border-radius:3px;background:var(--panel);box-shadow:inset 0 0 0 1px rgba(0,240,255,.4);font-family:var(--mono);letter-spacing:.5px}
+  .chip.on{background:var(--cy);color:#05060a;box-shadow:0 0 12px rgba(0,240,255,.6)}
+  .chip:focus{background:var(--yl);color:#05060a;animation:nhalo 1.5s ease-in-out infinite}
+  .big-btn{border-radius:3px;font-family:var(--mono);letter-spacing:1px;text-transform:uppercase;font-size:16px;
+    background:linear-gradient(135deg,transparent 12px,rgba(0,240,255,.12) 12px);box-shadow:inset 0 0 0 1px rgba(0,240,255,.5),0 0 10px rgba(0,240,255,.2)}
+  .big-btn.tw{background:linear-gradient(135deg,transparent 12px,#8a3dff 12px);box-shadow:0 0 14px rgba(145,71,255,.6);color:#fff}
+  .big-btn.kk{background:linear-gradient(135deg,transparent 12px,#53fc18 12px);box-shadow:0 0 14px rgba(83,252,24,.5);color:#05060a}
+  .big-btn.grey{background:linear-gradient(135deg,transparent 12px,rgba(0,240,255,.1) 12px)}
+  .big-btn:focus{background:linear-gradient(135deg,transparent 12px,var(--yl) 12px);color:#05060a;animation:nhalo 1.5s ease-in-out infinite}
+  .notice{border-radius:4px;background:var(--panel);box-shadow:var(--edge);color:#b9cbe0}
+  .notice b{font-family:var(--mono);color:var(--cy);letter-spacing:1px;text-transform:uppercase;font-size:17px}
+  .key{border-radius:3px;background:rgba(0,240,255,.07);box-shadow:inset 0 0 0 1px rgba(0,240,255,.28);font-family:var(--mono)}
+  .key:focus,.sug:focus{background:var(--yl);color:#05060a;animation:nhalo 1.5s ease-in-out infinite}
+  .key.fn:focus,.sug:focus svg{color:#05060a}
+  .key.go{background:var(--mg);color:#fff;box-shadow:0 0 12px rgba(255,42,109,.6)}
+  .key.go:focus{background:var(--yl);color:#05060a}
+  .sug{border-radius:3px}
+  .login .code{color:var(--yl);border-color:var(--mg);font-family:var(--mono);text-shadow:0 0 12px rgba(252,238,10,.6)}
+  /* player */
+  .ctl{border-radius:3px;background:linear-gradient(135deg,transparent 9px,rgba(8,14,22,.92) 9px);box-shadow:inset 0 -2px 0 rgba(0,240,255,.55);color:#cffcff}
+  .ctl.live{background:var(--mg);color:#fff}
+  .round{border-radius:6px;background:rgba(5,6,10,.6);box-shadow:inset 0 0 0 1px rgba(0,240,255,.55),0 0 12px rgba(0,240,255,.3);color:#cffcff}
+  .round:focus,.ctl:focus{background:var(--yl);color:#05060a;animation:nhalo 1.5s ease-in-out infinite}
+  #mute-btn.on{color:var(--mg)}
+  .bar{border-radius:0;background:rgba(0,240,255,.18)}
+  #p-fill{border-radius:0;background:linear-gradient(90deg,var(--cy),var(--mg))}
+  #p-dot{border-radius:2px;transform:translateY(-50%) rotate(45deg);background:var(--yl);box-shadow:0 0 10px 2px rgba(252,238,10,.8)}
+  .bar:focus{box-shadow:0 0 0 2px var(--yl),0 0 16px 3px rgba(252,238,10,.5)}
+  .time-row{font-family:var(--mono);color:#9fe9f2}
+  #seek-pop{border-radius:4px;background:rgba(5,6,10,.9);box-shadow:inset 0 0 0 1px var(--cy),0 0 22px rgba(0,240,255,.4)}
+  #seek-pop b{font-family:var(--mono);color:#fff;text-shadow:0 0 10px rgba(0,240,255,.8)}
+  #seek-pop span{color:var(--yl)}
+  .spinner{border-color:rgba(0,240,255,.15);border-top-color:var(--cy);border-right-color:var(--mg);filter:drop-shadow(0 0 6px rgba(0,240,255,.7))}
+  #load-msg,#player-msg{border-radius:4px;background:rgba(5,6,10,.9);box-shadow:inset 3px 0 0 var(--cy);font-family:var(--mono)}
+  #p-sub .lv{color:var(--mg)}
+  #toast{border-radius:3px;background:var(--yl);color:#05060a;font-family:var(--mono);font-weight:700;box-shadow:0 0 18px rgba(252,238,10,.55)}
+  /* TubeLens extras */
+  .more{border-radius:3px;background:var(--panel);box-shadow:var(--edge);font-family:var(--mono);letter-spacing:1px;text-transform:uppercase;color:var(--cy)}
+  .more:focus{background:var(--yl);color:#05060a;animation:nhalo 1.5s ease-in-out infinite}
+  .nowbar{border-radius:3px;background:linear-gradient(135deg,transparent 10px,rgba(255,42,109,.16) 10px);box-shadow:inset 3px 0 0 var(--mg);font-family:var(--mono)}
+  .nowbar:focus{background:var(--yl);color:#05060a;animation:nhalo 1.5s ease-in-out infinite}
+  .st,.row{border-radius:4px;background:var(--panel);box-shadow:var(--edge)}
+  .st:focus{background:linear-gradient(135deg,transparent 10px,rgba(252,238,10,.12) 10px);animation:nhalo 1.5s ease-in-out infinite}
+  .st-ic,.rp-art{border-radius:6px;box-shadow:0 0 0 1px rgba(0,240,255,.4),0 0 14px rgba(0,240,255,.25)}
+  .rp-name{font-family:var(--mono);color:#fff;text-shadow:0 0 8px rgba(0,240,255,.7)}
+  .vtitle{color:#eef9ff}
+  .card:focus .vtitle{color:var(--yl)}
+  .ctl.on{color:var(--cy)}
+  #eco-btn.on{color:#53fc18}
+  #q-now{font-family:var(--mono);color:#7fe9f2}
 </style>
 </head>
 <body>
@@ -288,7 +397,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2026-12-12 fit live';
+  const APP_VERSION = '2026-12-12 cyber';
   const CFG = Object.assign({ apiKey: '', regionCode: 'FR', language: 'fr', safeSearch: 'moderate', maxResults: 15, quality: '480' },
                             window.TUBELENS_CONFIG || {});
   const $ = (id) => document.getElementById(id);
@@ -319,7 +428,15 @@
   };
   const setIcon = (id, name, label) => { $(id).innerHTML = ICON[name] + (label ? '<span>' + label + '</span>' : ''); };
 
-  $('logo').innerHTML = '<img src="logo.svg" alt="" width="40" height="40"><span>TubeLens</span>';
+  // logo + the running version and its update date (2 small lines): APP_VERSION is 'YYYY-MM-DD name'
+  (() => {
+    const m = APP_VERSION.match(/^(\d{4})-(\d{2})-(\d{2})\s*(.*)$/);
+    const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const name = m ? (m[4] || 'update') : APP_VERSION, date = m ? 'Updated ' + (+m[3]) + ' ' + MO[+m[2] - 1] : '';
+    $('logo').innerHTML = '<img src="logo.svg" alt="" width="40" height="40"><span class="nm">TubeLens</span><span class="ver"><b></b><i></i></span>';
+    $('logo').querySelector('.ver b').textContent = 'v ' + name;
+    $('logo').querySelector('.ver i').textContent = date;
+  })();
   setIcon('home-search', 'search'); setIcon('home-library', 'library');
   ICON.radio = S('<rect x="3" y="8" width="18" height="12" rx="3" ' + st + '/><path d="M7 8l9-4.5" ' + st + '/><circle cx="15.5" cy="14" r="2.6" ' + st + '/><path d="M6.5 12.5h3M6.5 15.5h3" ' + st + '/>');
   ICON.star = S('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" ' + st + '/>');
