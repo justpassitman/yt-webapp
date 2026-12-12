@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="preconnect" href="https://www.youtube.com"><link rel="preconnect" href="https://i.ytimg.com"><link rel="preconnect" href="https://www.google.com">
 <meta name="theme-color" content="#0f0f0f">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>TubeLens</title>
@@ -287,7 +288,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2026-12-10 fit link';
+  const APP_VERSION = '2026-12-12 fit live';
   const CFG = Object.assign({ apiKey: '', regionCode: 'FR', language: 'fr', safeSearch: 'moderate', maxResults: 15, quality: '480' },
                             window.TUBELENS_CONFIG || {});
   const $ = (id) => document.getElementById(id);
@@ -917,6 +918,8 @@
     return link.bps;
   }
   setTimeout(() => measureLink().then(() => { if (qPref === 'fit' && !ecoOn) { Q = qFor('fit'); setQBtn(); } }), 1500);
+  // YouTube's player code loads in the background while you browse, so the first video starts sooner
+  setTimeout(() => { loadYT().catch(() => {}); }, 2500);
   const Q_NAMES = { tiny: '144p', small: '240p', medium: '360p', large: '480p', hd720: '720p',
                     hd1080: '1080p', hd1440: '1440p', hd2160: '4K', highres: '4K+' };
   function fitPlayer() {
@@ -997,6 +1000,7 @@
     showUI();
     focusEl($('play-btn'));
     const start = getPos(v.id);
+    fitNow = null; stallTimes = []; calmSince = 0; lastJump = Date.now();
     if (qPref === 'fit' && !ecoOn) {
       const before = Q[2];
       await Promise.race([measureLink(), new Promise((r) => setTimeout(r, 4000))]);
@@ -1123,7 +1127,7 @@
     if (!playerReady) return;
     const dur = player.getDuration() || Infinity;
     const t = Math.max(0, Math.min(dur - 1, player.getCurrentTime() + d));
-    player.seekTo(t, true);
+    lastJump = Date.now(); player.seekTo(t, true);
     updateProgress(t, player.getDuration());
   }
   function volume(d) {
@@ -1157,7 +1161,7 @@
     clearTimeout(sk.timer);
     if (sk.target == null) return;
     const t = sk.target; sk.target = null;
-    try { player.seekTo(t, true); } catch (e) { /* ignore */ }
+    lastJump = Date.now(); try { player.seekTo(t, true); } catch (e) { /* ignore */ }
     setTimeout(() => { if (sk.target == null) $('seek-pop').hidden = true; }, 700);
     holdUI(6000);
   }
@@ -1225,6 +1229,36 @@
       if (!playing) setTimeout(() => { try { player.pauseVideo(); } catch (e) { /* ignore */ } }, 800);
     }
   }
+  // ===== Fit keeps fitting while you watch =====
+  // YouTube's own player picks its quality from the player's size (the only quality control YouTube allows:
+  // its quality functions are no-ops since 2019). Fit sized the player once, from a quick speed test at the start.
+  // Now it keeps watching how YouTube's player is doing: 2 buffering pauses within a minute (not right after a
+  // jump or the start) make the player one size smaller (480 -> 360 -> 240 -> 144p); 2 minutes without a pause
+  // and a full reserve ahead let it grow back, never above what the measured connection carries.
+  const FIT_STEPS = ['144', '240', '360', '480'];
+  let fitNow = null, stallTimes = [], calmSince = 0, lastJump = 0, wasBuffering = false, fitChangedAt = 0;
+  function fitStep(dir) {
+    const cap = link.bps ? FIT_STEPS.indexOf(fitKey(link.bps)) : 1;
+    const cur = FIT_STEPS.indexOf(fitNow || Q[3].replace(/^Fit /, '').replace('p', ''));
+    const next = Math.max(0, Math.min(dir > 0 ? cap : 3, (cur < 0 ? 1 : cur) + dir));
+    if (next === cur) return false;
+    fitNow = FIT_STEPS[next]; fitChangedAt = Date.now(); stallTimes = []; calmSince = Date.now();
+    Q = QUALITY[fitNow].slice(0, 3).concat('Fit ' + QUALITY[fitNow][3]); setQBtn();
+    toast(dir < 0 ? 'Connection struggling: ' + QUALITY[fitNow][3] : 'Connection keeping up: ' + QUALITY[fitNow][3], 1600);
+    reloadAtSize(); lastJump = Date.now();
+    return true;
+  }
+  setInterval(() => {
+    if (view !== 'player' || !playerReady || !current || ecoOn || qPref !== 'fit') { wasBuffering = false; return; }
+    let st = -1, ahead = 0;
+    try { st = player.getPlayerState(); const d = player.getDuration(), c = player.getCurrentTime(); ahead = Math.max(0, player.getVideoLoadedFraction() * d - c); } catch (e) { return; }
+    const now = Date.now(), settling = now - lastJump < 6000 || now - fitChangedAt < 15000;
+    if (st === 3 && !wasBuffering && !settling) { stallTimes = stallTimes.filter((t) => now - t < 60000).concat(now); calmSince = now; }
+    wasBuffering = st === 3;
+    if (stallTimes.length >= 2) { fitStep(-1); return; }
+    if (st === 1 && !calmSince) calmSince = now;
+    if (st === 1 && now - calmSince > 120000 && (current.live ? ahead >= 10 : ahead >= 60) && now - fitChangedAt > 180000) fitStep(+1);
+  }, 1000);
   // Dot (top right): green = 30 s+ loaded ahead, orange = playing but the reserve is smaller, red = buffering/recently stalled
   let lastBuffering = 0;
   setInterval(() => {
